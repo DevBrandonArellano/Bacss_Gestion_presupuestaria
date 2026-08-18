@@ -11,6 +11,8 @@ SaaS multiempresa (multi-tenant, roles, aprobaciones, forecast departamental).
   modelo de datos, motores de cálculo/alertas/recomendaciones, seguridad, riesgos.
 - [`docs/PROGRESS.md`](docs/PROGRESS.md) — **estado actual**: qué fase del roadmap
   está hecha, qué falta, bloqueadores activos y cómo retomar el trabajo.
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial cronológico de qué se hizo
+  cada sesión.
 
 ## Stack
 

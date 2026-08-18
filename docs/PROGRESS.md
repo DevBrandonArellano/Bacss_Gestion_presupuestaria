@@ -2,6 +2,7 @@
 
 > Última actualización: 2026-08-18. Este documento existe para retomar el trabajo
 > sin perder contexto entre sesiones. Actualízalo cada vez que se cierre una fase.
+> Para el detalle cronológico de qué se hizo cada día, ver `docs/CHANGELOG.md`.
 
 ## Cómo retomar el trabajo
 
@@ -9,41 +10,45 @@
 2. Revisa la tabla de fases abajo para saber qué sigue.
 3. Corre `npm run test && npm run lint && npm run build` antes de seguir — si algo
    falla, arreglarlo es prioridad sobre avanzar una fase nueva.
-4. El bloqueador #1 en este momento es tener un proyecto Supabase real (ver
-   "Bloqueadores" abajo). Sin eso, `npm run dev` no puede autenticar de verdad ni
-   leer/escribir datos, aunque todo el código ya está escrito y compila.
+4. El bloqueador #1 en este momento es correr las migraciones contra la base de
+   datos real (ver "Bloqueadores" abajo). El proyecto Supabase ya existe y el
+   deploy de Vercel ya está en producción, pero la base de datos todavía no
+   tiene tablas.
 
 ## Bloqueadores activos
 
-- **No existe un proyecto Supabase real todavía.** `.env.local` tiene valores
-  placeholder (`localhost`) solo para que `prisma generate`/`prisma format`
-  funcionen. Falta:
-  1. Crear el proyecto en https://supabase.com/dashboard.
-  2. Completar `.env.local` con `NEXT_PUBLIC_SUPABASE_URL`,
-     `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `DATABASE_URL` (pooled, puerto 6543),
-     `DIRECT_URL` (directa, puerto 5432).
-  3. Correr `npm run db:migrate` (crea las tablas) y luego aplicar
-     `prisma/rls-policies.sql` con
+- **El proyecto Supabase existe y Vercel ya despliega en producción**
+  (`https://bacss-gestion-presupuestaria.vercel.app`, ver `docs/CHANGELOG.md`
+  del 2026-08-18 para el detalle de la depuración del deploy), **pero la base
+  de datos todavía no tiene tablas.** Falta:
+  1. Correr `npm run db:migrate` (crea las tablas) con `DATABASE_URL`/
+     `DIRECT_URL` reales en `.env.local` (proyecto `nosbybetdmmkoyvlqomz`,
+     pooler `aws-0-us-east-1.pooler.supabase.com`).
+  2. Aplicar `prisma/rls-policies.sql` con
      `npx prisma db execute --file prisma/rls-policies.sql --schema prisma/schema.prisma`.
-  4. **Importante**: crear un rol de Postgres de aplicación sin `BYPASSRLS` para
+  3. **Importante**: crear un rol de Postgres de aplicación sin `BYPASSRLS` para
      `DATABASE_URL` — el rol `postgres` por defecto de Supabase ignora RLS. Ver la
      nota al principio de `prisma/rls-policies.sql`.
-  5. Correr `npm run db:seed` para tener datos demo.
-  6. Activar el test de aislamiento RLS con `RUN_DB_TESTS=true npm run test`.
+  4. Correr `npm run db:seed` para tener datos demo.
+  5. Activar el test de aislamiento RLS con `RUN_DB_TESTS=true npm run test`.
+  6. Repetir los mismos pasos de migración contra la base de producción usada
+     por Vercel (las variables ya están cargadas ahí, ver Environment
+     Variables del proyecto en Vercel).
 
-- **Ningún módulo se ha probado en un navegador real.** Todo el código pasa
-  `lint`/`build`/`test` (verificación estática y de lógica pura), pero los
-  formularios, el flujo de auth y los gráficos nunca se ejecutaron en un
-  `npm run dev` real. Probar el "camino feliz" (registro → login → crear
-  categorías → crear presupuesto → registrar gasto → ver dashboard) es el primer
-  paso obligatorio en cuanto haya conexión a Supabase.
+- **Ningún módulo se ha probado con datos reales todavía.** El deploy de
+  Vercel ya sirve la página de login correctamente, pero como la base de
+  datos no tiene tablas, registro/login fallarán al intentar crear el `User`
+  en Prisma aunque Supabase Auth en sí responda. Probar el "camino feliz"
+  (registro → login → crear categorías → crear presupuesto → registrar gasto
+  → ver dashboard) es el primer paso obligatorio en cuanto estén las
+  migraciones aplicadas.
 
 ## Estado por fase (roadmap de 24 fases, ver `docs/ARCHITECTURE.md` §N)
 
 | Fase | Estado | Notas |
 |---|---|---|
 | 1. Setup del proyecto | ✅ Hecho | Next.js 16 + TS + Tailwind + shadcn + Prisma + Vitest. Deuda técnica de la config inicial ya resuelta (`.gitignore`, warning de Vitest, boilerplate limpiado). |
-| 2. Base de datos | 🟡 Schema listo, falta aplicar | `prisma/schema.prisma` completo (22 entidades), `prisma/rls-policies.sql` escrito. Falta correr contra una DB real (ver Bloqueadores). |
+| 2. Base de datos | 🟡 Proyecto Supabase real existe, faltan migraciones | `prisma/schema.prisma` completo (22 entidades), `prisma/rls-policies.sql` escrito. Proyecto Supabase creado (`nosbybetdmmkoyvlqomz`) y conectado a Vercel, pero las migraciones no se han corrido — la DB no tiene tablas todavía (ver Bloqueadores). |
 | 3. Autenticación | ✅ Código listo, sin probar | Supabase Auth, `proxy.ts`, creación automática de organización personal. No probado en navegador. |
 | 4. Categorías | ✅ Código listo, sin probar | CRUD + subcategorías (máx. 2 niveles) + desactivación con confirmación si tiene gastos asociados. |
 | 5. Presupuestos | ✅ Código listo, sin probar | Creación con validación de asignación vs. total (usa `validateAllocations`, testeado). |
@@ -95,6 +100,12 @@
   deterministas (`${organizationId}-Vivienda`) para que los `upsert` sean
   idempotentes. Por eso la validación Zod de referencias a categorías usa
   `z.string().min(1)` en vez de `.uuid()`.
+- **Vercel: Framework Preset y variables de entorno vacías** — el proyecto en
+  Vercel estaba en "Create React App" en vez de "Next.js" (rompía el build
+  buscando una carpeta `build`), y varias env vars creadas por la integración
+  de Vercel-Supabase quedaron sin valor real (solo el placeholder de
+  ejemplo). Detalle completo de la depuración en `docs/CHANGELOG.md`
+  (2026-08-18).
 
 ## Qué falta probar en cuanto haya Supabase real
 
