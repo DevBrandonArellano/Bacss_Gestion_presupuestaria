@@ -1,0 +1,657 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// Identidad / multi-tenancy
+// ============================================================
+
+enum OrganizationType {
+  PERSONAL
+  BUSINESS
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  FINANCE
+  MANAGER
+  EMPLOYEE
+  VIEWER
+}
+
+model User {
+  id        String   @id @default(uuid()) // = auth.users.id de Supabase
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships             Membership[]
+  createdExpenses         Expense[]                @relation("ExpenseCreatedBy")
+  createdIncomes          Income[]                 @relation("IncomeCreatedBy")
+  budgetVersionsChanged   BudgetVersion[]
+  reallocationsRequested  BudgetReallocation[]     @relation("ReallocationRequestedBy")
+  reallocationsApproved   BudgetReallocation[]     @relation("ReallocationApprovedBy")
+  notificationPreferences NotificationPreference[]
+  notifications           Notification[]
+  auditLogs               AuditLog[]
+
+  @@map("users")
+}
+
+model Organization {
+  id        String           @id @default(uuid())
+  name      String
+  type      OrganizationType @default(PERSONAL)
+  currency  String           @default("USD")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  memberships     Membership[]
+  accounts        Account[]
+  categories      Category[]
+  paymentMethods  PaymentMethod[]
+  budgets         Budget[]
+  expenses        Expense[]
+  incomes         Income[]
+  transfers       Transfer[]
+  recurringRules  RecurringRule[]
+  categoryRules   CategoryRule[]
+  reallocations   BudgetReallocation[]
+  financialGoals  FinancialGoal[]
+  scenarios       Scenario[]
+  alertRules      AlertRule[]
+  budgetAlerts    BudgetAlert[]
+  recommendations Recommendation[]
+  auditLogs       AuditLog[]
+
+  @@map("organizations")
+}
+
+model Membership {
+  id             String         @id @default(uuid())
+  organizationId String
+  userId         String
+  role           MembershipRole @default(OWNER)
+  createdAt      DateTime       @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+// ============================================================
+// Cuentas y catálogos
+// ============================================================
+
+enum AccountType {
+  BANK
+  CASH
+  CREDIT_CARD
+  DEBIT_CARD
+  SAVINGS
+  INVESTMENT
+  OTHER
+}
+
+model Account {
+  id             String      @id @default(uuid())
+  organizationId String
+  name           String
+  type           AccountType
+  creditLimit    Decimal?    @db.Decimal(14, 2) // solo CREDIT_CARD
+  statementDay   Int? // día de corte
+  dueDay         Int? // día de pago
+  isArchived     Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  expenses      Expense[]
+  incomes       Income[]
+  transfersFrom Transfer[]   @relation("TransferFromAccount")
+  transfersTo   Transfer[]   @relation("TransferToAccount")
+
+  @@index([organizationId])
+  @@map("accounts")
+}
+
+model PaymentMethod {
+  id             String  @id @default(uuid())
+  organizationId String
+  name           String
+  isActive       Boolean @default(true)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  expenses     Expense[]
+
+  @@unique([organizationId, name])
+  @@map("payment_methods")
+}
+
+// ============================================================
+// Categorías
+// ============================================================
+
+enum CategoryKind {
+  EXPENSE
+  INCOME
+}
+
+model Category {
+  id               String       @id @default(uuid())
+  organizationId   String
+  parentCategoryId String?
+  kind             CategoryKind @default(EXPENSE)
+  name             String
+  icon             String?
+  color            String?
+  order            Int          @default(0)
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parentCategory Category?    @relation("CategoryHierarchy", fields: [parentCategoryId], references: [id], onDelete: Restrict)
+  subcategories  Category[]   @relation("CategoryHierarchy")
+
+  budgetAllocations Budget2CategoryAllocation[]
+  expenses          Expense[]                   @relation("ExpenseCategory")
+  subExpenses       Expense[]                   @relation("ExpenseSubcategory")
+  incomes           Income[]
+  categoryRules     CategoryRule[]
+
+  @@index([organizationId])
+  @@index([parentCategoryId])
+  @@map("categories")
+}
+
+// ============================================================
+// Presupuestos
+// ============================================================
+
+enum BudgetPeriodType {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  ANNUAL
+  CUSTOM
+}
+
+model Budget {
+  id             String           @id @default(uuid())
+  organizationId String
+  name           String
+  periodType     BudgetPeriodType
+  startDate      DateTime
+  endDate        DateTime
+  totalAmount    Decimal          @db.Decimal(14, 2)
+  currency       String           @default("USD")
+  allowFlexible  Boolean          @default(false) // permite superar el total global si se activa explícitamente
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  allocations  Budget2CategoryAllocation[]
+  alerts       BudgetAlert[]
+
+  @@index([organizationId])
+  @@index([startDate, endDate])
+  @@map("budgets")
+}
+
+enum AllocationType {
+  FIXED
+  PERCENTAGE
+  FLEXIBLE
+  UNLIMITED
+}
+
+// Nombrado explícitamente (en vez de "BudgetAllocation") para dejar claro que
+// vincula un Budget con una Category.
+model Budget2CategoryAllocation {
+  id             String         @id @default(uuid())
+  budgetId       String
+  categoryId     String
+  amount         Decimal        @db.Decimal(14, 2)
+  allocationType AllocationType @default(FIXED)
+  percentage     Decimal?       @db.Decimal(5, 2) // solo si allocationType = PERCENTAGE
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  budget   Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  versions          BudgetVersion[]
+  reallocationsFrom BudgetReallocation[] @relation("ReallocationFrom")
+  reallocationsTo   BudgetReallocation[] @relation("ReallocationTo")
+  alertRules        AlertRule[]
+  budgetAlerts      BudgetAlert[]
+
+  @@unique([budgetId, categoryId])
+  @@index([budgetId])
+  @@index([categoryId])
+  @@map("budget_category_allocations")
+}
+
+model BudgetVersion {
+  id             String   @id @default(uuid())
+  allocationId   String
+  previousAmount Decimal  @db.Decimal(14, 2)
+  newAmount      Decimal  @db.Decimal(14, 2)
+  reason         String?
+  changedById    String
+  changedAt      DateTime @default(now())
+
+  allocation Budget2CategoryAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  changedBy  User                      @relation(fields: [changedById], references: [id])
+
+  @@index([allocationId])
+  @@map("budget_versions")
+}
+
+// ============================================================
+// Movimientos: Expense / Income / Transfer (entidades separadas)
+// ============================================================
+
+enum ExpenseType {
+  FIXED
+  VARIABLE
+  RECURRING
+  EXTRAORDINARY
+}
+
+model Expense {
+  id              String      @id @default(uuid())
+  organizationId  String
+  accountId       String
+  categoryId      String
+  subcategoryId   String?
+  paymentMethodId String?
+  amount          Decimal     @db.Decimal(14, 2)
+  date            DateTime
+  description     String
+  expenseType     ExpenseType @default(VARIABLE)
+  recurringRuleId String?
+  receiptUrl      String?
+  notes           String?
+  createdById     String
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category      Category       @relation("ExpenseCategory", fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory   Category?      @relation("ExpenseSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  recurringRule RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  createdBy     User           @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId, date])
+  @@index([categoryId])
+  @@index([accountId])
+  @@map("expenses")
+}
+
+model Income {
+  id              String   @id @default(uuid())
+  organizationId  String
+  accountId       String
+  categoryId      String
+  amount          Decimal  @db.Decimal(14, 2)
+  date            DateTime
+  description     String
+  recurringRuleId String?
+  notes           String?
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recurringRule RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  createdBy     User           @relation("IncomeCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId, date])
+  @@index([categoryId])
+  @@map("incomes")
+}
+
+model Transfer {
+  id             String   @id @default(uuid())
+  organizationId String
+  fromAccountId  String
+  toAccountId    String
+  amount         Decimal  @db.Decimal(14, 2)
+  date           DateTime
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromAccount  Account      @relation("TransferFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccount    Account      @relation("TransferToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, date])
+  @@map("transfers")
+}
+
+// ============================================================
+// Recurrencia y categorización automática
+// ============================================================
+
+enum RecurringType {
+  EXPENSE
+  INCOME
+}
+
+enum RecurringFrequency {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+model RecurringRule {
+  id             String             @id @default(uuid())
+  organizationId String
+  type           RecurringType
+  templateData   Json // monto, descripción, categoría, cuenta, etc.
+  frequency      RecurringFrequency
+  nextRunDate    DateTime
+  autoConfirm    Boolean            @default(false)
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  expenses     Expense[]
+  incomes      Income[]
+
+  @@index([organizationId, nextRunDate])
+  @@map("recurring_rules")
+}
+
+model CategoryRule {
+  id             String   @id @default(uuid())
+  organizationId String
+  matchPattern   String
+  categoryId     String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("category_rules")
+}
+
+// ============================================================
+// Redistribuciones
+// ============================================================
+
+model BudgetReallocation {
+  id             String   @id @default(uuid())
+  organizationId String
+  fromId         String
+  toId           String
+  amount         Decimal  @db.Decimal(14, 2)
+  reason         String
+  requestedById  String
+  approvedById   String?
+  createdAt      DateTime @default(now())
+
+  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  from         Budget2CategoryAllocation @relation("ReallocationFrom", fields: [fromId], references: [id], onDelete: Restrict)
+  to           Budget2CategoryAllocation @relation("ReallocationTo", fields: [toId], references: [id], onDelete: Restrict)
+  requestedBy  User                      @relation("ReallocationRequestedBy", fields: [requestedById], references: [id])
+  approvedBy   User?                     @relation("ReallocationApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([organizationId])
+  @@map("budget_reallocations")
+}
+
+// ============================================================
+// Objetivos y escenarios
+// ============================================================
+
+enum GoalPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model FinancialGoal {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  targetAmount   Decimal      @db.Decimal(14, 2)
+  currentAmount  Decimal      @default(0) @db.Decimal(14, 2)
+  targetDate     DateTime?
+  priority       GoalPriority @default(MEDIUM)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("financial_goals")
+}
+
+model Scenario {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  baseData       Json
+  adjustments    Json
+  resultSummary  Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("scenarios")
+}
+
+// ============================================================
+// Alertas
+// ============================================================
+
+enum AlertRuleScope {
+  GLOBAL
+  CATEGORY
+}
+
+enum AlertThresholdType {
+  PERCENT_USED
+  PROJECTION_EXCEEDS
+  VELOCITY_DEVIATION
+  LOW_USAGE
+}
+
+model AlertRule {
+  id             String             @id @default(uuid())
+  organizationId String
+  scope          AlertRuleScope     @default(GLOBAL)
+  allocationId   String?
+  thresholdType  AlertThresholdType
+  thresholdValue Decimal            @db.Decimal(6, 2)
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  allocation   Budget2CategoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("alert_rules")
+}
+
+enum BudgetAlertType {
+  THRESHOLD
+  PROJECTION
+  VELOCITY
+  IDLE
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum BudgetAlertStatus {
+  ACTIVE
+  RESOLVED
+  DISMISSED
+}
+
+model BudgetAlert {
+  id             String            @id @default(uuid())
+  organizationId String
+  budgetId       String
+  allocationId   String?
+  type           BudgetAlertType
+  severity       AlertSeverity
+  message        String
+  status         BudgetAlertStatus @default(ACTIVE)
+  dedupeKey      String
+  lastNotifiedAt DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization  Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budget        Budget                     @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  allocation    Budget2CategoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@unique([organizationId, dedupeKey])
+  @@index([budgetId])
+  @@map("budget_alerts")
+}
+
+// ============================================================
+// Recomendaciones
+// ============================================================
+
+enum RecommendationType {
+  OVERBUDGET_RISK
+  LOW_USAGE
+  ACCELERATED_SPENDING
+  REALLOCATION_OPPORTUNITY
+}
+
+enum RecommendationPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum RecommendationStatus {
+  NEW
+  REVIEWED
+  DISMISSED
+}
+
+model Recommendation {
+  id                 String                 @id @default(uuid())
+  organizationId     String
+  type               RecommendationType
+  priority           RecommendationPriority
+  whatDetected       String
+  why                String
+  suggestion         String
+  relatedCategoryIds String[]
+  status             RecommendationStatus   @default(NEW)
+  createdAt          DateTime               @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("recommendations")
+}
+
+// ============================================================
+// Notificaciones
+// ============================================================
+
+enum NotificationChannel {
+  INAPP
+  EMAIL
+  WHATSAPP
+  PUSH
+}
+
+model NotificationPreference {
+  id        String              @id @default(uuid())
+  userId    String
+  channel   NotificationChannel
+  alertType String // p.ej. "THRESHOLD_70" | "PROJECTION" | "WEEKLY_SUMMARY"
+  enabled   Boolean             @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel, alertType])
+  @@map("notification_preferences")
+}
+
+enum NotificationType {
+  WARNING
+  CRITICAL
+  INFO
+  RECOMMENDATION
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+model Notification {
+  id            String             @id @default(uuid())
+  userId        String
+  budgetAlertId String?
+  type          NotificationType
+  title         String
+  body          String
+  status        NotificationStatus @default(UNREAD)
+  createdAt     DateTime           @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budgetAlert BudgetAlert? @relation(fields: [budgetAlertId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@map("notifications")
+}
+
+// ============================================================
+// Auditoría
+// ============================================================
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  organizationId String
+  actorUserId    String
+  action         String // p.ej. "BUDGET_CREATED", "EXPENSE_DELETED"
+  entityType     String
+  entityId       String
+  before         Json?
+  after          Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User         @relation(fields: [actorUserId], references: [id])
+
+  @@index([organizationId, entityType, entityId])
+  @@map("audit_logs")
+}
