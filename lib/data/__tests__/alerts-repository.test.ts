@@ -90,6 +90,13 @@ describe.runIf(runDbTests)("syncBudgetAlerts", () => {
 
     const first = await withOrgContext(org.id, (tx) => syncBudgetAlerts(tx, org.id));
     expect(first.created).toBeGreaterThan(0);
+    // `notifications` es lo que el cron (`app/api/cron/alerts/route.ts`) le
+    // pasa a `NotificationService.send()` *después* de que esta transacción
+    // cierre — un elemento por miembro de la organización, con la misma
+    // forma que `NotificationPayload`.
+    expect(first.notifications).toEqual([
+      expect.objectContaining({ userId: user.id, type: "CRITICAL", alertType: "THRESHOLD" }),
+    ]);
 
     const alertsAfterFirst = await withOrgContext(org.id, (tx) =>
       tx.budgetAlert.findMany({ where: { organizationId: org.id, type: "THRESHOLD" } }),

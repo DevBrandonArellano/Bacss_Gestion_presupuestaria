@@ -9,11 +9,31 @@ const ALERT_TYPE_LABEL: Record<CategoryAlert["type"], string> = {
   IDLE: "Bajo uso del presupuesto",
 };
 
+/**
+ * Un destinatario de una alerta recién creada/reactivada — misma forma que
+ * `NotificationPayload` (`lib/core/notifications/types.ts`) para que el
+ * caller pueda pasarla a `NotificationService.send()` tal cual. Se devuelve
+ * en vez de enviarse desde aquí: esta función corre dentro de una
+ * transacción de Prisma (`withOrgContext`), y llamar a un servicio externo
+ * (Resend) mientras una transacción de DB sigue abierta la mantendría
+ * bloqueada esperando red — el caller debe enviar *después* de que el
+ * `withOrgContext` que envuelve esta llamada haya cerrado.
+ */
+export interface AlertNotificationTarget {
+  userId: string;
+  type: CategoryAlert["severity"];
+  alertType: CategoryAlert["type"];
+  title: string;
+  body: string;
+}
+
 export interface SyncBudgetAlertsResult {
   /** Alertas nuevas (o reabiertas tras estar resueltas) que generaron una Notification. */
   created: number;
   /** Alertas previamente activas que dejaron de dispararse en esta corrida. */
   resolved: number;
+  /** Un elemento por (alerta nueva/reabierta × miembro de la organización). */
+  notifications: AlertNotificationTarget[];
 }
 
 /**
@@ -25,7 +45,7 @@ export interface SyncBudgetAlertsResult {
  */
 export async function syncBudgetAlerts(tx: TransactionClient, organizationId: string): Promise<SyncBudgetAlertsResult> {
   const summary = await getDashboardSummary(tx, organizationId);
-  if (!summary.budget) return { created: 0, resolved: 0 };
+  if (!summary.budget) return { created: 0, resolved: 0, notifications: [] };
 
   const categoryInfo = new Map(
     summary.categories.map((category) => [
@@ -35,6 +55,7 @@ export async function syncBudgetAlerts(tx: TransactionClient, organizationId: st
   );
 
   const currentDedupeKeys = new Set<string>();
+  const notifications: AlertNotificationTarget[] = [];
   let created = 0;
 
   for (const alert of computeBudgetAlerts(summary)) {
@@ -77,15 +98,25 @@ export async function syncBudgetAlerts(tx: TransactionClient, organizationId: st
 
     const members = await tx.membership.findMany({ where: { organizationId }, select: { userId: true } });
     if (members.length > 0) {
+      const title = `${info.categoryName}: ${ALERT_TYPE_LABEL[alert.type]}`;
       await tx.notification.createMany({
         data: members.map((member) => ({
           userId: member.userId,
           budgetAlertId: budgetAlert.id,
           type: alert.severity,
-          title: `${info.categoryName}: ${ALERT_TYPE_LABEL[alert.type]}`,
+          title,
           body: alert.message,
         })),
       });
+      for (const member of members) {
+        notifications.push({
+          userId: member.userId,
+          type: alert.severity,
+          alertType: alert.type,
+          title,
+          body: alert.message,
+        });
+      }
     }
   }
 
@@ -100,5 +131,5 @@ export async function syncBudgetAlerts(tx: TransactionClient, organizationId: st
     });
   }
 
-  return { created, resolved: toResolve.length };
+  return { created, resolved: toResolve.length, notifications };
 }
