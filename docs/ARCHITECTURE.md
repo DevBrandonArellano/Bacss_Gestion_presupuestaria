@@ -72,6 +72,7 @@ Supabase Postgres (RLS activo, aislamiento por organización)
 | Framework | Next.js 16 (App Router) | SSR + Server Actions + Route Handlers + despliegue nativo en Vercel. |
 | Lenguaje | TypeScript estricto | Los cálculos financieros deben ser verificables. |
 | UI | Tailwind CSS + shadcn/ui (Base UI) | Componentes accesibles, look profesional tipo SaaS. |
+| Tema | next-themes | Toggle claro/oscuro + detección de `prefers-color-scheme`; los estilos `.dark` ya existían en `globals.css`. |
 | Gráficos | Recharts | Suficiente para los gráficos del dashboard/reportes. |
 | Base de datos | Supabase Postgres | Auth + Postgres + Storage + RLS en un solo proveedor. |
 | ORM | Prisma 7 (`@prisma/adapter-pg`) | `Decimal` nativo para montos, migraciones declarativas, buen soporte de jerarquías y multi-tenancy. |
@@ -103,18 +104,24 @@ Reglas de integridad clave:
   **centavos enteros** (`lib/core/money.ts`) para nunca depender de floats.
 - La suma de `Budget2CategoryAllocation` vs `Budget.totalAmount` se valida en la
   capa de dominio (`validateAllocations`), no solo en DB.
-- RLS: cada tabla de negocio tiene policy por `organization_id` (ver
-  `prisma/rls-policies.sql`).
+- Los ids (`id`, `organizationId`, `userId`, ...) son `String @default(uuid())`
+  **sin** `@db.Uuid`, así que Postgres los guarda como `TEXT`. Prisma tampoco
+  define `@map` por campo, así que las columnas quedan camelCase
+  (`"organizationId"`, no `organization_id`) — hay que citarlas en SQL crudo.
+- RLS: cada tabla de negocio tiene policy por `"organizationId"` (ver
+  `prisma/rls-policies.sql` y §K). **Toda entidad nueva del schema debe
+  agregarse a esa lista** — no hay nada que lo fuerce automáticamente.
 
 ## E. Multi-tenancy
 
 Cada usuario personal tiene una `Organization` tipo `PERSONAL` con un único
-`Membership` (rol `OWNER`) creada automáticamente al autenticarse por primera vez
-(`lib/data/auth/get-current-user-context.ts`) — invisible para el usuario, pero ya
-modela la relación N:M que se necesita para empresas. Activar "modo empresa" es
-cambiar `type` a `BUSINESS` y habilitar invitar más `Membership` con roles
-(`ADMIN`, `FINANCE`, `MANAGER`, `EMPLOYEE`, `VIEWER`) — no requiere cambio de
-esquema.
+`Membership` (rol `OWNER`) creada la primera vez que se autentica
+(`lib/data/auth/ensure-user-provisioned.ts`, llamado desde signIn/signUp/el
+callback de confirmación — nunca desde el camino de lectura, ver §K) — invisible
+para el usuario, pero ya modela la relación N:M que se necesita para empresas.
+Activar "modo empresa" es cambiar `type` a `BUSINESS` y habilitar invitar más
+`Membership` con roles (`ADMIN`, `FINANCE`, `MANAGER`, `EMPLOYEE`, `VIEWER`) — no
+requiere cambio de esquema.
 
 ## F. Motor de presupuestos (`lib/core/budget-engine.ts`)
 
@@ -135,8 +142,26 @@ supera el presupuesto), `VELOCITY` (% usado se desvía del % tiempo transcurrido
 `IDLE` (bajo uso sostenido con pocos días restantes). Anti-spam vía `dedupeKey` +
 `shouldNotify` — solo renotifica si el "bucket" cambió.
 
-**Pendiente**: wiring a un cron job que evalúe todas las organizaciones y persista
-`BudgetAlert` (Fase 9).
+**Conectado a UI**: `lib/data/repositories/insights-repository.ts` →
+`computeBudgetAlerts()` lo invoca con el `DashboardSummary` del presupuesto
+activo y `components/dashboard/alerts-panel.tsx` lo muestra en el dashboard —
+recalculado en cada carga de página, no persistido.
+
+**Cron y persistencia (Fase 9, cerrado 2026-08-21)**:
+`lib/data/repositories/alerts-repository.ts` (`syncBudgetAlerts`) corre las 4
+reglas contra el presupuesto activo de una organización y persiste el
+resultado en `BudgetAlert`, con anti-spam vía `dedupeKey` (compuesto como
+`${allocationId}:${dedupeKey del motor}`, ya que el dedupeKey del motor por sí
+solo no distingue categorías) — solo crea una `Notification` (canal `INAPP`,
+únicas notificaciones reales conectadas hoy) cuando el bucket es nuevo o se
+reabre tras haber estado `RESOLVED`; si una alerta activa deja de dispararse,
+la marca `RESOLVED` automáticamente. `app/api/cron/alerts/route.ts` (protegido
+por `CRON_SECRET`, ver §J) itera todas las organizaciones — cada una en su
+propia transacción vía `withOrgContext`, igual que cualquier repositorio — y
+`vercel.json` lo invoca cada 6 horas.
+**Pendiente**: providers reales de Email/WhatsApp (`NotificationService` ya
+está desacoplado — ver §I — pero no hay un `NotificationProvider` conectado a
+Resend todavía) y probar el flujo en un navegador real.
 
 ## H. Motor de recomendaciones (`lib/core/recommendations/recommendation-engine.ts`)
 
@@ -145,6 +170,23 @@ histórico, oportunidades de redistribución (empareja categorías en riesgo con
 categorías donantes y sugiere un monto acotado). Cada recomendación explica
 `whatDetected` / `why` / `suggestion`. Guardrail: nunca sugiere mover dinero
 automáticamente ni recomienda productos financieros — solo "podrías revisar...".
+
+**Conectado a UI, con acción real**: `computeBudgetRecommendations()`
+(`insights-repository.ts`) lo invoca igual que el motor de alertas.
+`components/dashboard/recommendations-panel.tsx` lo muestra; cuando la
+recomendación es `REALLOCATION_OPPORTUNITY` con `allocationId` conocido para
+ambas categorías, ofrece un botón "Aplicar redistribución"
+(`apply-reallocation-button.tsx`, confirmación de dos pasos) que llama a la
+Server Action `applyReallocationAction` →
+`lib/data/repositories/reallocation-repository.ts`, la cual mueve el monto
+entre las dos `Budget2CategoryAllocation` y registra un `BudgetReallocation` +
+un `AuditLog` en la misma transacción. El guardrail de "nunca automático" se
+cumple porque la única forma de ejecutar esto es la confirmación explícita del
+usuario en el botón — el motor en sí nunca escribe en la base de datos.
+La validación de monto usa el *disponible real* de la donante (asignado −
+gastado en el período del presupuesto vigente, vía `tx.expense.aggregate`),
+no solo lo asignado — así que un gasto registrado entre que se generó la
+sugerencia y se confirma la redistribución sí se re-verifica.
 
 ## I. WhatsApp (pendiente, Fase 13)
 
@@ -155,17 +197,53 @@ templates pre-aprobados, opt-in explícito) queda para después del MVP.
 
 ## J. Vercel
 
-Cron Jobs (`vercel.json` → `crons`) invocando un Route Handler protegido con
-`CRON_SECRET` — pendiente de implementar. Runtime Node (no Edge) porque Prisma lo
-requiere.
+Cron Jobs (`vercel.json` → `crons`, cada 6h) invocando `app/api/cron/alerts/route.ts`,
+protegido con `CRON_SECRET` (Vercel lo manda como header `Authorization: Bearer`
+en cada invocación — sin la variable configurada, la ruta rechaza todo con 401
+en vez de quedar abierta). Runtime Node (no Edge) porque Prisma lo requiere.
+`proxy.ts` excluye `/api/*` de su matcher a propósito: las rutas de API se
+autentican solas (nunca con la cookie de sesión de usuario).
 
 ## K. Base de datos
 
-Supabase Postgres. RLS activo desde el primer schema (`prisma/rls-policies.sql`),
-usando una variable de sesión (`app.current_organization_id`) fijada por
-transacción (`lib/data/with-org-context.ts`) — funciona con conexiones de Prisma,
-a diferencia de depender solo de `auth.uid()`. **Importante**: el rol de
-`DATABASE_URL` no debe tener `BYPASSRLS` ni ser owner de las tablas.
+Supabase Postgres. RLS activo (`prisma/rls-policies.sql`), usando una variable de
+sesión (`app.current_organization_id`) fijada por transacción
+(`lib/data/with-org-context.ts`) — funciona con conexiones de Prisma, a
+diferencia de depender solo de `auth.uid()`.
+
+**Roles**: `DATABASE_URL` (runtime de la app) usa `app_user`, un rol de Postgres
+sin `BYPASSRLS` y que no es dueño de las tablas (los superusuarios y dueños
+ignoran RLS incluso con `FORCE ROW LEVEL SECURITY`). `DIRECT_URL` (Prisma
+Migrate, seed, scripts de mantenimiento) usa el rol owner (`postgres`), que
+bypassa RLS a propósito.
+
+**Patrón obligatorio en `lib/data/repositories/*`**: todo método recibe un
+`TransactionClient` (de `withOrgContext`) como primer parámetro y opera sobre
+`tx`, nunca sobre el `prisma` global — así toda query corre dentro de la
+transacción que fijó `app.current_organization_id`. El `organizationId`
+explícito en cada `where` se mantiene igual: RLS es la *segunda* barrera, no un
+reemplazo del filtro de aplicación.
+
+**Excepción a propósito — `users`, `organizations`, `memberships` sin RLS**:
+`lib/data/auth/get-current-user-context.ts` usa `prisma` directo (sin
+`withOrgContext`) porque resolver a qué organización pertenece un usuario es
+justamente lo que pasa *antes* de tener un `organizationId` con el cual fijar el
+contexto. Ponerle RLS a `memberships` (como tenía originalmente
+`prisma/rls-policies.sql`) rompe el login por completo: sin sesión el filtro
+evalúa a `NULL` y ninguna fila califica, ni siquiera las del propio usuario.
+
+**Tablas con relación indirecta**: `budget_category_allocations` no tiene
+`organizationId` propio (cuelga de `budgetId`) y `budget_versions` cuelga de una
+allocation (dos saltos) — sus policies hacen el join explícito en vez del patrón
+genérico `"organizationId" = app.current_organization_id()`.
+
+**Gotcha de tipos**: los ids son `TEXT` (ver §D), no `uuid` — la función
+`app.current_organization_id()` devuelve `text`, no castear a `uuid` o la
+comparación falla en silencio (operador no encontrado).
+
+El test `lib/data/__tests__/rls-isolation.test.ts` (activar con
+`RUN_DB_TESTS=true npm run test`) prueba tres casos: filtro explícito, lectura
+sin filtro (RLS puro) y escritura cruzada rechazada.
 
 ## L. Seguridad
 
@@ -178,11 +256,14 @@ queries (sin SQL crudo). Secrets solo en variables de entorno.
 
 **Incluido**: Auth, organización personal automática, CRUD de Categorías/
 Subcategorías, Presupuestos con validación de asignación, Cuentas/Gastos/Ingresos/
-Transferencias, Dashboard con cálculos reales, gráficos, recomendaciones.
+Transferencias, Dashboard con cálculos reales, gráficos, alertas (calculadas en
+cada carga, ver §G), recomendaciones con redistribución asistida y auditada
+(ver §H).
 
-**Pendiente**: motor de alertas conectado a cron + notificaciones (Email/WhatsApp),
-objetivos financieros, escenarios, reportes exportables, importación bancaria,
-modo empresa completo, auditoría, billing/SaaS.
+**Pendiente**: `NotificationProvider` real para Email (Resend) y WhatsApp — hoy
+las alertas solo notifican in-app (ver §G) —, objetivos financieros, escenarios,
+reportes exportables, importación bancaria, modo empresa completo, auditoría
+general (hoy solo `BudgetReallocation` queda auditado), billing/SaaS.
 
 ## N. Roadmap por fases
 
@@ -198,11 +279,15 @@ curso o pendiente.
   independiente; solo `lib/data` toca Supabase.
 - `Income`/`Expense` separados complica "todos los movimientos de una cuenta" →
   mitigado con una vista `AccountLedgerView` (UNION), pendiente de crear.
-- RLS mal configurado es el riesgo de seguridad más alto en multi-tenant → mitigar
-  con tests de aislamiento automatizados (`lib/data/__tests__/rls-isolation.test.ts`,
-  actualmente `skip` hasta tener una DB real).
+- RLS mal configurado es el riesgo de seguridad más alto en multi-tenant →
+  mitigado con tests de aislamiento automatizados
+  (`lib/data/__tests__/rls-isolation.test.ts`, `RUN_DB_TESTS=true npm run
+  test`) — pero **solo corren a mano**, no en CI (`.github/workflows/ci.yml`
+  no tiene una DB real disponible). Correrlos manualmente después de tocar
+  `prisma/schema.prisma` o `prisma/rls-policies.sql`.
 
 ## P. Decisiones pendientes
 
-- Proyecto de Supabase real: falta crearlo y compartir `DATABASE_URL`/`DIRECT_URL`.
+- Backups: por decidir entre plan Pro de Supabase (backups diarios + PITR) o
+  `pg_dump` programado — ver `docs/PROGRESS.md`.
 - Nombre definitivo del proyecto/dominio para Vercel.

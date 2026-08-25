@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { CategoryHasUsageError, categoryRepository } from "@/lib/data/repositories/category-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface CategoryActionState {
   error?: string;
@@ -36,7 +37,9 @@ export async function createCategoryAction(
   }
 
   try {
-    await categoryRepository.create({ organizationId: context.organizationId, ...parsed.data });
+    await withOrgContext(context.organizationId, (tx) =>
+      categoryRepository.create(tx, { organizationId: context.organizationId, ...parsed.data }),
+    );
   } catch (error) {
     return { error: error instanceof Error ? error.message : "No se pudo crear la categoría." };
   }
@@ -50,7 +53,9 @@ export async function deactivateCategoryAction(categoryId: string, force: boolea
   if (!context) return { error: "No autenticado." };
 
   try {
-    await categoryRepository.deactivate(context.organizationId, categoryId, force);
+    await withOrgContext(context.organizationId, (tx) =>
+      categoryRepository.deactivate(tx, context.organizationId, categoryId, force),
+    );
   } catch (error) {
     if (error instanceof CategoryHasUsageError) {
       return { error: error.message };

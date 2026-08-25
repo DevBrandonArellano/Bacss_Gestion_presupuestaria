@@ -3,6 +3,7 @@ import { CreateBudgetForm } from "@/components/budgets/create-budget-form";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { budgetRepository } from "@/lib/data/repositories/budget-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 const PERIOD_LABELS: Record<string, string> = {
   MONTHLY: "Mensual",
@@ -12,8 +13,10 @@ const PERIOD_LABELS: Record<string, string> = {
   CUSTOM: "Personalizado",
 };
 
+// timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre
+// un dia antes: estas fechas son date-only, coercidas a medianoche UTC.
 function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
 function formatMoney(amount: number): string {
@@ -24,10 +27,12 @@ export default async function BudgetsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const [budgets, categories] = await Promise.all([
-    budgetRepository.listByOrganization(context.organizationId),
-    categoryRepository.listByOrganization(context.organizationId),
-  ]);
+  const [budgets, categories] = await withOrgContext(context.organizationId, (tx) =>
+    Promise.all([
+      budgetRepository.listByOrganization(tx, context.organizationId),
+      categoryRepository.listByOrganization(tx, context.organizationId),
+    ]),
+  );
 
   const expenseCategories = categories
     .filter((c) => c.kind === "EXPENSE")

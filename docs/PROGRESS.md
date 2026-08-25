@@ -1,122 +1,231 @@
 # Estado de avance
 
-> Última actualización: 2026-08-18. Este documento existe para retomar el trabajo
+> Última actualización: 2026-08-24. Este documento existe para retomar el trabajo
 > sin perder contexto entre sesiones. Actualízalo cada vez que se cierre una fase.
 > Para el detalle cronológico de qué se hizo cada día, ver `docs/CHANGELOG.md`.
 
 ## Cómo retomar el trabajo
 
-1. Lee `docs/ARCHITECTURE.md` si necesitas recordar una decisión de diseño.
+1. Lee `docs/ARCHITECTURE.md` si necesitas recordar una decisión de diseño,
+   especialmente §K (RLS/roles de Postgres) antes de tocar `prisma/schema.prisma`
+   o cualquier repositorio de `lib/data/repositories/`.
 2. Revisa la tabla de fases abajo para saber qué sigue.
 3. Corre `npm run test && npm run lint && npm run build` antes de seguir — si algo
    falla, arreglarlo es prioridad sobre avanzar una fase nueva.
-4. El bloqueador #1 en este momento es correr las migraciones contra la base de
-   datos real (ver "Bloqueadores" abajo). El proyecto Supabase ya existe y el
-   deploy de Vercel ya está en producción, pero la base de datos todavía no
-   tiene tablas.
+4. La conectividad a Supabase quedó confirmada el 2026-08-21 (`RUN_DB_TESTS=true
+   npm run test` en verde). Lo que sigue pendiente son las pruebas de navegador
+   (bloqueadas la última vez porque la extensión de Chrome no estaba conectada) y
+   el deploy en Vercel (bloqueado por variables de entorno) — ver "Qué falta
+   probar" y "Bloqueadores activos" abajo.
+5. **Antes de correr más tests de integración**: `lib/data/__tests__/*.test.ts`
+   (salvo `alerts-repository.test.ts`) crean usuarios/organizaciones reales
+   contra Supabase y **no los borran** — el proyecto ya acumuló ~70
+   organizaciones de pruebas. No es bloqueante, pero conviene decidir con el
+   usuario si se limpia antes de que crezca más (ver "Bloqueadores activos").
+
+## Motores de alertas y recomendaciones — ahora conectados a UI
+
+> Continuación de la sesión de producción de hoy. El motor de alertas
+> (`lib/core/alerts/`) y el de recomendaciones (`lib/core/recommendations/`)
+> existían desde la Fase 1 como lógica pura testeada, pero **huérfanos**: nada
+> en `app/` ni `components/` los invocaba. Esto es lo que se cerró:
+
+- **`lib/data/repositories/insights-repository.ts`** (nuevo): `computeBudgetAlerts()`
+  y `computeBudgetRecommendations()` — funciones puras que toman el
+  `DashboardSummary` ya calculado y lo pasan por ambos motores. Único punto de
+  wiring; ni `app/page.tsx` ni los componentes vuelven a tocar `lib/core`
+  directamente.
+- **`components/dashboard/alerts-panel.tsx`** (nuevo): lista las alertas
+  activas (THRESHOLD/PROJECTION/VELOCITY/IDLE) por severidad; estado positivo
+  explícito ("Todo en orden") cuando no hay ninguna.
+- **`components/dashboard/recommendations-panel.tsx`** + **`apply-reallocation-button.tsx`**
+  (nuevos): panel de recomendaciones con `whatDetected/why/suggestion`. Cuando
+  el tipo es `REALLOCATION_OPPORTUNITY`, aparece un botón "Aplicar
+  redistribución" con confirmación de dos pasos (nunca se mueve dinero sin que
+  el usuario confirme explícitamente — guardrail del spec original, sección
+  25-26, 110).
+- **`lib/data/repositories/reallocation-repository.ts`** + **`lib/data/recommendations/actions.ts`**
+  (nuevos): la Server Action `applyReallocationAction` mueve el monto entre
+  las dos `Budget2CategoryAllocation`, crea un `BudgetReallocation` **y** un
+  `AuditLog` (`action: "BUDGET_REALLOCATION_APPLIED"`, con snapshot
+  before/after) en la misma transacción. Valida que ambas asignaciones
+  pertenezcan a la misma organización y al mismo presupuesto, y que el monto
+  no supere lo asignado al donante.
+- **`lib/data/repositories/dashboard-repository.ts`**: `DashboardSummary` ahora
+  incluye `allocationId` por categoría y `elapsedDays/totalDays/remainingDays`
+  del presupuesto activo — datos que los dos motores necesitan y que antes se
+  recalculaban (mal) dentro de `app/page.tsx`.
+- **Fix de tooling**: `vitest.config.mts` no cargaba `.env.local` (a
+  diferencia de Next.js) — `RUN_DB_TESTS=true npm run test`, tal como está
+  documentado en el README, en realidad nunca llegaba a conectar con
+  Supabase. Corregido; no afecta CI (el archivo no existe ahí).
+- **Tests**: 72 en verde (antes 58+4 = 62) — incluye
+  `insights-repository.test.ts` (puro, sin DB) y
+  `reallocation-repository.test.ts` (integración real contra Supabase: mueve
+  montos, crea auditoría, rechaza cruces de presupuesto y montos excedidos).
+  `npm run lint` y `npm run build` (con chequeo de TypeScript) limpios.
+
+**Pendiente de esta pieza:**
+- Prueba manual en navegador — el flujo de "Aplicar redistribución" solo se
+  verificó con build + tests, nunca clickeado en un navegador real.
+- Persistir alertas en `BudgetAlert` + wiring a un cron (sigue siendo Fase 9,
+  ver abajo) — hoy las alertas se recalculan en cada carga del dashboard, no
+  se guardan ni se re-notifican.
+
+**Cerrado el 2026-08-21**: `reallocation-repository.apply` ahora valida el
+monto contra el *disponible real* de la donante (asignado − gastado en el
+período del presupuesto vigente, vía `tx.expense.aggregate`), no solo contra
+lo asignado — ver `docs/CHANGELOG.md`.
 
 ## Bloqueadores activos
 
-- **El proyecto Supabase existe y Vercel ya despliega en producción**
-  (`https://bacss-gestion-presupuestaria.vercel.app`, ver `docs/CHANGELOG.md`
-  del 2026-08-18 para el detalle de la depuración del deploy), **pero la base
-  de datos todavía no tiene tablas.** Falta:
-  1. Correr `npm run db:migrate` (crea las tablas) con `DATABASE_URL`/
-     `DIRECT_URL` reales en `.env.local` (proyecto `nosbybetdmmkoyvlqomz`,
-     pooler `aws-0-us-east-1.pooler.supabase.com`).
-  2. Aplicar `prisma/rls-policies.sql` con
-     `npx prisma db execute --file prisma/rls-policies.sql --schema prisma/schema.prisma`.
-  3. **Importante**: crear un rol de Postgres de aplicación sin `BYPASSRLS` para
-     `DATABASE_URL` — el rol `postgres` por defecto de Supabase ignora RLS. Ver la
-     nota al principio de `prisma/rls-policies.sql`.
-  4. Correr `npm run db:seed` para tener datos demo.
-  5. Activar el test de aislamiento RLS con `RUN_DB_TESTS=true npm run test`.
-  6. Repetir los mismos pasos de migración contra la base de producción usada
-     por Vercel (las variables ya están cargadas ahí, ver Environment
-     Variables del proyecto en Vercel).
-
-- **Ningún módulo se ha probado con datos reales todavía.** El deploy de
-  Vercel ya sirve la página de login correctamente, pero como la base de
-  datos no tiene tablas, registro/login fallarán al intentar crear el `User`
-  en Prisma aunque Supabase Auth en sí responda. Probar el "camino feliz"
-  (registro → login → crear categorías → crear presupuesto → registrar gasto
-  → ver dashboard) es el primer paso obligatorio en cuanto estén las
-  migraciones aplicadas.
+- **Vercel todavía no tiene las variables de entorno actualizadas.** Local ya
+  corre contra Supabase real (proyecto `nosbybetdmmkoyvlqomz`) con migraciones
+  aplicadas y RLS activo, pero Vercel sigue con la config vieja (o vacía). Falta:
+  1. En Vercel → Project Settings → Environment Variables (Build **y** Runtime):
+     `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+     `SUPABASE_SERVICE_ROLE_KEY` (las nuevas API keys `sb_publishable_.../
+     sb_secret_...`, no las legacy anon/service_role JWT).
+  2. `DATABASE_URL` = conexión pooled con el rol `app_user` (puerto 6543,
+     `?pgbouncer=true`, usuario `app_user.nosbybetdmmkoyvlqomz`) — **no** el rol
+     `postgres`. `DIRECT_URL` = conexión del rol owner (puerto 5432,
+     `postgres.nosbybetdmmkoyvlqomz`) — la usan solo migraciones/seed, nunca el
+     runtime de la app.
+  3. `CRON_SECRET` (nuevo, 2026-08-21) — cualquier valor secreto random;
+     Vercel lo manda automáticamente como header `Authorization: Bearer` en
+     cada invocación del cron de `vercel.json`. Sin esta variable,
+     `app/api/cron/alerts/route.ts` rechaza todo con 401 (fail closed a
+     propósito, ver el comentario en el archivo).
+  4. Redeploy y repetir el camino feliz (registro → login → dashboard) contra la
+     URL de producción — todavía no se ha probado ahí.
+- **Backups**: sin decidir todavía (plan Pro de Supabase vs. `pg_dump`
+  programado). Ver `docs/ARCHITECTURE.md` §P.
+- **Datos de prueba acumulados en Supabase real**: `lib/data/__tests__/*.test.ts`
+  (excepto `alerts-repository.test.ts`, que sí limpia) crean usuarios/
+  organizaciones reales contra el proyecto `nosbybetdmmkoyvlqomz` y nunca los
+  borran — a la fecha (2026-08-21) hay ~72 organizaciones de prueba
+  acumuladas (confirmado corriendo `/api/cron/alerts` localmente, que las
+  cuenta). No rompe nada hoy, pero: (a) va a seguir creciendo cada vez que
+  alguien corra `RUN_DB_TESTS=true npm run test`, y (b) cuando el cron de
+  alertas corra en producción, va a iterar sobre esas ~72 organizaciones de
+  prueba innecesariamente. Pendiente decidir con el usuario: agregar cleanup
+  (`afterEach`) al resto de los tests de integración (mismo patrón que
+  `alerts-repository.test.ts`, cuidando el orden por las FK `Restrict` hacia
+  `categories` y que los deletes corran dentro de `withOrgContext` por RLS) y/o
+  purgar las organizaciones ya acumuladas.
 
 ## Estado por fase (roadmap de 24 fases, ver `docs/ARCHITECTURE.md` §N)
 
 | Fase | Estado | Notas |
 |---|---|---|
-| 1. Setup del proyecto | ✅ Hecho | Next.js 16 + TS + Tailwind + shadcn + Prisma + Vitest. Deuda técnica de la config inicial ya resuelta (`.gitignore`, warning de Vitest, boilerplate limpiado). |
-| 2. Base de datos | 🟡 Proyecto Supabase real existe, faltan migraciones | `prisma/schema.prisma` completo (22 entidades), `prisma/rls-policies.sql` escrito. Proyecto Supabase creado (`nosbybetdmmkoyvlqomz`) y conectado a Vercel, pero las migraciones no se han corrido — la DB no tiene tablas todavía (ver Bloqueadores). |
-| 3. Autenticación | ✅ Código listo, sin probar | Supabase Auth, `proxy.ts`, creación automática de organización personal. No probado en navegador. |
-| 4. Categorías | ✅ Código listo, sin probar | CRUD + subcategorías (máx. 2 niveles) + desactivación con confirmación si tiene gastos asociados. |
-| 5. Presupuestos | ✅ Código listo, sin probar | Creación con validación de asignación vs. total (usa `validateAllocations`, testeado). |
-| 6. Ingresos y gastos | ✅ Código listo, sin probar | Incluye Cuentas y Transferencias. |
-| 7. Dashboard | ✅ Código listo, sin probar | Tarjetas resumen, 2 gráficos (Recharts, paleta validada con el skill dataviz), recomendaciones conectadas. |
-| 8. Motor de presupuestos | ✅ Hecho y testeado | `lib/core/budget-engine.ts`, 100% de los ejemplos numéricos del brief verificados en tests. |
-| 9. Motor de alertas | 🟡 Motor listo, falta wiring | `lib/core/alerts/budget-alert-engine.ts` testeado. **Falta**: Route Handler + Vercel Cron que lo invoque, persista `BudgetAlert`/`Notification` y dispare `NotificationService`. |
-| 10. Proyecciones avanzadas | ⬜ Pendiente | El `committed` (gastos comprometidos) ya existe en el motor; falta calcularlo desde `RecurringRule` real. |
-| 11. Preferencias de notificación | ⬜ Pendiente | Modelo `NotificationPreference` existe; falta UI y lógica de resolución real (hoy `NotificationService` solo tiene la interfaz + tests con fakes). |
-| 12. Resúmenes periódicos | ⬜ Pendiente | — |
-| 13. WhatsApp | ⬜ Pendiente | Abstracción lista (`NotificationProvider`); falta implementación real con Meta Cloud API. |
-| 14. Motor de recomendaciones | ✅ Hecho y testeado | `lib/core/recommendations/recommendation-engine.ts`, conectado al dashboard. Falta historial multi-período (hoy `historicalAveragePercentUsed` nunca se pasa, así que `LOW_USAGE`/`ACCELERATED_SPENDING` no se disparan todavía en producción). |
-| 15. Objetivos financieros | ⬜ Pendiente | Modelo `FinancialGoal` existe en el schema, sin repositorio/UI. |
-| 16. Escenarios / simulador | ⬜ Pendiente | Modelo `Scenario` existe en el schema, sin repositorio/UI. |
-| 17. Reportes exportables | ⬜ Pendiente | — |
-| 18. Importación | ⬜ Pendiente | — |
-| 19-23. Modo empresa / roles / aprobaciones / forecast / auditoría | ⬜ Pendiente | El modelo de datos ya soporta multi-tenant (`Organization`/`Membership`/roles), falta la UI y el enforcement de permisos. |
-| 24. SaaS / billing | ⬜ Pendiente (fuera de alcance actual) | — |
+| 1. Setup del proyecto | ✅ Hecho | Next.js 16 + TS + Tailwind + shadcn + Prisma + Vitest. |
+| 2. Base de datos | ✅ Hecho y probado | Migración inicial aplicada (24 tablas). `prisma/rls-policies.sql` corregido (ver "Bugs encontrados" abajo) y activo con rol `app_user` sin `BYPASSRLS`. |
+| 3. Autenticación | ✅ Hecho y probado en navegador | Registro con confirmación de email (`app/auth/callback/route.ts`), login, logout. Organización personal se crea vía `ensureUserProvisioned` (no en el camino de lectura, ver bug #5 abajo). |
+| 4. Categorías | ✅ Hecho y probado | CRUD + subcategorías + desactivación con confirmación probados en navegador real. |
+| 5. Presupuestos | ✅ Hecho y probado | Validación de asignación excedida probada en navegador (mensaje exacto del monto de exceso). |
+| 6. Ingresos y gastos | ✅ Hecho y probado | Incluye Cuentas y Transferencias — transferencia confirmada que NO cuenta como gasto en el dashboard. |
+| 7. Dashboard | ✅ Hecho y probado | Cálculos y gráficos (light/dark) verificados contra datos reales. El fix del N+1 (`dashboard-repository.ts`) tiene su test (`dashboard-repository.test.ts`) reconfirmado con `RUN_DB_TESTS=true npm run test` el 2026-08-21 (75/75 en verde). |
+| 8. Motor de presupuestos | ✅ Hecho y testeado | Sin cambios esta sesión. |
+| 9. Motor de alertas → cron + persistencia | 🟡 Persistencia y cron hechos, notificaciones solo in-app | `lib/data/repositories/alerts-repository.ts` (`syncBudgetAlerts`, nuevo 2026-08-21, TDD) persiste `BudgetAlert` con anti-spam vía `dedupeKey` y auto-resuelve alertas que dejan de dispararse. `app/api/cron/alerts/route.ts` + `vercel.json` (cron cada 6h) lo invoca para todas las organizaciones, protegido por `CRON_SECRET`. **Falta**: providers reales de Email/WhatsApp (`NotificationService` sigue sin un `NotificationProvider` concreto conectado a Resend — fuera de alcance de esta pieza, ver §I/§M) y probar el flujo end-to-end en un navegador. |
+| 10-24 | ⬜ Fuera de alcance de esta sesión | Ver roadmap completo en `docs/ARCHITECTURE.md` §N. No se tocó nada de esto. |
 
-## Decisiones técnicas relevantes tomadas durante la implementación
+## Trabajo de esta sesión: llevar a producción (fuera del roadmap de 24 fases)
 
-- **Prisma 7 cambió la config de datasource**: ya no va en `schema.prisma`, sino en
-  `prisma.config.ts` + `lib/data/prisma.ts` (cliente con `@prisma/adapter-pg`,
-  inyección explícita en vez de acoplarse al schema).
-- **Aritmética monetaria sin librería externa**: `lib/core/money.ts` usa centavos
-  enteros (`number`, seguro hasta 14 dígitos) en vez de `decimal.js`, para mantener
-  `lib/core` con cero dependencias externas. Las conversiones a `Decimal` de Prisma
-  ocurren solo en `lib/data`.
-- **RLS con variable de sesión** (`app.current_organization_id`) en vez de depender
-  únicamente de `auth.uid()` de Supabase — necesario porque las queries pasan por
-  Prisma, no por PostgREST. Ver `lib/data/with-org-context.ts`.
-- **`middleware.ts` → `proxy.ts`**: Next.js 16 deprecó la convención `middleware`;
-  ya migrado. Corre en el runtime Edge por defecto (no importa Prisma, solo
-  `@supabase/ssr`, que es compatible con Edge).
-- **`postinstall: prisma generate`** en `package.json`: como el datasource ya no
-  vive en `schema.prisma` sino en `prisma.config.ts` (Prisma 7), y ese archivo
-  resuelve `DATABASE_URL`/`DIRECT_URL` de forma "eager" (lanza error si faltan,
-  incluso solo para `generate`, que no necesita conexión real), **Vercel necesita
-  esas dos variables configuradas también para el Build**, no solo para Runtime —
-  si no, `npm install` falla antes de llegar a `next build`. Ver
-  [Despliegue en Vercel](../README.md#despliegue-en-vercel) en el README.
-- **Formularios sin componentes controlados de Base UI para `<select>`/checkbox**:
-  se usan elementos HTML nativos estilizados con Tailwind en vez de los componentes
-  shadcn `Select`/`Checkbox`, porque no se pudo verificar en navegador que el envío
-  vía `FormData` (patrón usado en todas las Server Actions) funcione igual con los
-  primitivos de Base UI. Si se decide adoptar `Select`/`Checkbox` de shadcn más
-  adelante, probar el envío de formulario antes de reemplazar.
-- **IDs de categoría no son necesariamente UUID**: `prisma/seed.ts` usa ids
-  deterministas (`${organizationId}-Vivienda`) para que los `upsert` sean
-  idempotentes. Por eso la validación Zod de referencias a categorías usa
-  `z.string().min(1)` en vez de `.uuid()`.
-- **Vercel: Framework Preset y variables de entorno vacías** — el proyecto en
-  Vercel estaba en "Create React App" en vez de "Next.js" (rompía el build
-  buscando una carpeta `build`), y varias env vars creadas por la integración
-  de Vercel-Supabase quedaron sin valor real (solo el placeholder de
-  ejemplo). Detalle completo de la depuración en `docs/CHANGELOG.md`
-  (2026-08-18).
+Sesión enfocada en desbloquear y endurecer las Fases 1-8 (no en agregar fases
+nuevas). Resumen — detalle día a día en `docs/CHANGELOG.md`:
 
-## Qué falta probar en cuanto haya Supabase real
+- Migraciones aplicadas contra Supabase real, `prisma.config.ts` corregido para
+  Prisma 7 (usa `DIRECT_URL`, sin shadow database).
+- Los 7 repositorios de `lib/data/repositories/` refactorizados para recibir un
+  `TransactionClient` de `withOrgContext` — patrón ahora obligatorio, ver
+  `docs/ARCHITECTURE.md` §K.
+- RLS activo con un rol `app_user` sin `BYPASSRLS`, verificado con 3 tests de
+  aislamiento (`RUN_DB_TESTS=true npm run test`) y probado en navegador real.
+- `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`, `app/loading.tsx`
+  + cabeceras de seguridad en `next.config.ts`.
+- N+1 del dashboard resuelto (`dashboard-repository.ts` pasó de N queries a 1
+  `groupBy` por presupuesto).
+- Dark mode con `next-themes` (los estilos `.dark` existían pero nada los
+  activaba).
+- CI en `.github/workflows/ci.yml` (lint + test + build en cada push/PR).
 
-- [ ] Registro → login → logout (incluye que se cree la `Organization` personal).
-- [ ] Crear categoría, subcategoría, desactivar una con gastos asociados (debe
-      pedir confirmación).
-- [ ] Crear presupuesto con asignación que excede el total (debe rechazar con el
-      monto exacto de exceso).
-- [ ] Registrar un gasto y un ingreso, verificar que aparecen en el dashboard.
-- [ ] Registrar una transferencia y confirmar que NO se cuenta como gasto.
-- [ ] Verificar que el dashboard muestra el estado de categoría correcto (semáforo)
-      y que los gráficos renderizan bien en light y dark mode.
-- [ ] Test de aislamiento RLS (`RUN_DB_TESTS=true npm run test`) con dos
-      organizaciones distintas.
+### Bugs reales encontrados y arreglados (ninguno estaba en el plan original)
+
+1. **Race condition en el login**: `layout.tsx` y cada página llamaban
+   `getCurrentUserContext()` por separado; cada una hacía su propio
+   `user.upsert`, y dos requests concurrentes chocaban contra el unique
+   constraint de `id`. Se separó la escritura (`ensureUserProvisioned`, llamada
+   una sola vez desde signIn/signUp/callback) de la lectura (`cache()`).
+2. **Fechas con un día de desfase**: `Intl.DateTimeFormat` sin `timeZone: "UTC"`
+   en presupuestos/gastos/ingresos/transferencias mostraba el día anterior al
+   ingresado cuando el proceso corre en timezone negativo (América). Corregido
+   en los 4 `formatDate`.
+3. **`prisma/rls-policies.sql` nunca se había probado contra Postgres real** —
+   tenía 5 bugs: columnas snake_case (`organization_id`) cuando las reales son
+   camelCase citadas (`"organizationId"`); la función de contexto devolvía
+   `uuid` cuando las columnas son `TEXT`; `budget_category_allocations` sin
+   `organizationId` propio (necesita join vía `budgetId`);
+   `budget_versions` faltaba por completo de la lista; y la policy de
+   `memberships` rompía el login (ver detalle en `docs/ARCHITECTURE.md` §K).
+
+## Qué falta probar
+
+Probado en local, contra Supabase real, en navegador (antes del fix del N+1 y de
+agregar dark mode — ver siguiente bloque para lo que quedó sin re-verificar):
+
+- [x] Registro → login → logout (incluye que se cree la `Organization` personal).
+- [x] Crear categoría, subcategoría, desactivar una con gastos asociados.
+- [x] Crear presupuesto con asignación que excede el total.
+- [x] Registrar un gasto y un ingreso, verificar que aparecen en el dashboard.
+- [x] Registrar una transferencia y confirmar que NO se cuenta como gasto.
+- [x] Dashboard: semáforo de categoría y gráficos en light y dark mode (con el
+      dashboard-repository viejo, basado en N queries — ver abajo).
+- [x] Test de aislamiento RLS (`RUN_DB_TESTS=true npm run test`) con dos
+      organizaciones distintas — 3 casos (filtro explícito, lectura sin filtro,
+      escritura cruzada).
+
+**Resuelto el 2026-08-21**: el corte hacia el puerto de Postgres de Supabase
+era transitorio — `Test-NetConnection` confirmó TCP abierto en 5432 y 6543, y
+`RUN_DB_TESTS=true npm run test` corrió limpio en el segundo intento (el
+primer intento dio timeout de 5000ms en dos tests, arranque en frío de la
+conexión/engine de Prisma, no un problema real). Sigue pendiente lo que
+requiere navegador o Vercel:
+
+- [x] `RUN_DB_TESTS=true npm run test` con el código final — 73/73 en verde
+      (72 + el test nuevo de disponible real de `reallocation-repository`),
+      incluye `dashboard-repository.test.ts` y los 3 de RLS.
+- [x] **Endurecer `reallocation-repository.apply`** — ahora valida contra el
+      disponible real (asignado − gastado) de la categoría donante, no solo
+      contra lo asignado. TDD: test nuevo en rojo confirmado, luego
+      implementación, 73/73 en verde.
+- [ ] Toggle de dark mode (`next-themes`) clickeado en el navegador — el código
+      compila y lintea limpio, pero no se probó interactivamente. Bloqueado de
+      nuevo el 2026-08-24: las herramientas `mcp__claude-in-chrome__*` sí
+      cargaron (ya no estaban diferidas), pero `tabs_context_mcp` respondió
+      "Browser extension is not connected" en 3 intentos y
+      `list_connected_browsers` devolvió `[]` — no hay ninguna instancia de la
+      extensión de Chrome conectada a esta cuenta todavía. Servidor de
+      desarrollo sí se dejó corriendo en `http://localhost:3000` (confirmado
+      con `curl`, HTTP 307) para retomar en cuanto se conecte la extensión.
+- [ ] **Camino feliz completo contra el deploy de Vercel** — solo se probó en
+      local. Bloqueado además por las variables de entorno de Vercel (ver
+      "Bloqueadores activos").
+- [ ] **Paneles de alertas y recomendaciones, clickeados en un navegador
+      real** — incluye confirmar/cancelar "Aplicar redistribución" y ver que
+      el monto se refleje en el dashboard tras la redistribución. Código
+      compila, lintea y los 73 tests pasan (8 de ellos contra Supabase real),
+      pero nadie lo vio renderizado todavía. Bloqueado de nuevo el 2026-08-24
+      por la misma razón que el punto anterior (extensión de Chrome no
+      conectada). Plan ya preparado para cuando se desbloquee: crear
+      categorías "Comida" (asignar $100, gastar $90 → 90% usado → RISK) y
+      "Transporte" (asignar $200, gastar $20 → NORMAL, $180 disponibles) en el
+      mismo presupuesto — con `DEFAULT_THRESHOLDS` (`risk: 85`) y la lógica de
+      `detectReallocationOpportunities` en
+      `lib/core/recommendations/recommendation-engine.ts`, esto dispara una
+      alerta THRESHOLD (RISK) sobre "Comida" y una recomendación
+      `REALLOCATION_OPPORTUNITY` sugiriendo mover $5 de "Transporte" a
+      "Comida" (shortfall = gastado − 85% del presupuesto de la categoría en
+      riesgo, limitado por lo disponible del donante).
+- [ ] **Cron de Vercel para el motor de alertas** (Fase 9) — sigue sin
+      `vercel.json` ni Route Handler; las alertas solo se calculan al cargar
+      el dashboard, no se persisten ni se re-notifican solas.

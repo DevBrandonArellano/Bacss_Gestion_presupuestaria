@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/data/prisma";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 
 export interface CreateTransferInput {
   organizationId: string;
@@ -10,8 +10,8 @@ export interface CreateTransferInput {
 }
 
 export const transferRepository = {
-  async listByOrganization(organizationId: string, limit = 20) {
-    return prisma.transfer.findMany({
+  async listByOrganization(tx: TransactionClient, organizationId: string, limit = 20) {
+    return tx.transfer.findMany({
       where: { organizationId },
       orderBy: { date: "desc" },
       take: limit,
@@ -19,12 +19,12 @@ export const transferRepository = {
     });
   },
 
-  async create(input: CreateTransferInput) {
+  async create(tx: TransactionClient, input: CreateTransferInput) {
     if (input.fromAccountId === input.toAccountId) {
       throw new Error("La cuenta de origen y destino no pueden ser la misma.");
     }
 
-    return prisma.transfer.create({
+    return tx.transfer.create({
       data: {
         organizationId: input.organizationId,
         fromAccountId: input.fromAccountId,

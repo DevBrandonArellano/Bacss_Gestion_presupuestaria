@@ -119,4 +119,41 @@ describe("detectReallocationOpportunities", () => {
     const b = withStatus({ categoryId: "b", budgeted: toCents(500), spent: toCents(100) });
     expect(detectReallocationOpportunities([a, b])).toHaveLength(0);
   });
+
+  it("incluye reallocation con los allocationId y el monto en centavos cuando se conocen", () => {
+    const risky = withStatus({
+      categoryId: "alimentacion",
+      allocationId: "alloc-alimentacion",
+      budgeted: toCents(500),
+      spent: toCents(450),
+    });
+    const donor = withStatus({
+      categoryId: "entretenimiento",
+      allocationId: "alloc-entretenimiento",
+      budgeted: toCents(700),
+      spent: toCents(200),
+    });
+
+    const [rec] = detectReallocationOpportunities([risky, donor]);
+
+    expect(rec.reallocation).toEqual({
+      fromAllocationId: "alloc-entretenimiento",
+      toAllocationId: "alloc-alimentacion",
+      amountCents: toCents(25),
+    });
+  });
+
+  it("omite reallocation cuando falta el allocationId de alguna de las dos categorías", () => {
+    const risky = withStatus({ categoryId: "alimentacion", budgeted: toCents(500), spent: toCents(450) });
+    const donor = withStatus({
+      categoryId: "entretenimiento",
+      allocationId: "alloc-entretenimiento",
+      budgeted: toCents(700),
+      spent: toCents(200),
+    });
+
+    const [rec] = detectReallocationOpportunities([risky, donor]);
+
+    expect(rec.reallocation).toBeUndefined();
+  });
 });

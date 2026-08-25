@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/data/prisma";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 import type { CategoryKind } from "@prisma/client";
 
 export interface CreateCategoryInput {
@@ -18,8 +18,8 @@ export class CategoryHasUsageError extends Error {
 }
 
 export const categoryRepository = {
-  async listByOrganization(organizationId: string) {
-    return prisma.category.findMany({
+  async listByOrganization(tx: TransactionClient, organizationId: string) {
+    return tx.category.findMany({
       where: { organizationId, isActive: true, parentCategoryId: null },
       orderBy: [{ order: "asc" }, { name: "asc" }],
       include: {
@@ -31,9 +31,9 @@ export const categoryRepository = {
     });
   },
 
-  async create(input: CreateCategoryInput) {
+  async create(tx: TransactionClient, input: CreateCategoryInput) {
     if (input.parentCategoryId) {
-      const parent = await prisma.category.findFirst({
+      const parent = await tx.category.findFirst({
         where: { id: input.parentCategoryId, organizationId: input.organizationId },
       });
       if (!parent) throw new Error("Categoría padre no encontrada.");
@@ -42,7 +42,7 @@ export const categoryRepository = {
       }
     }
 
-    const maxOrder = await prisma.category.aggregate({
+    const maxOrder = await tx.category.aggregate({
       where: {
         organizationId: input.organizationId,
         parentCategoryId: input.parentCategoryId ?? null,
@@ -50,7 +50,7 @@ export const categoryRepository = {
       _max: { order: true },
     });
 
-    return prisma.category.create({
+    return tx.category.create({
       data: {
         organizationId: input.organizationId,
         name: input.name,
@@ -63,8 +63,8 @@ export const categoryRepository = {
     });
   },
 
-  async rename(organizationId: string, categoryId: string, name: string) {
-    await prisma.category.updateMany({
+  async rename(tx: TransactionClient, organizationId: string, categoryId: string, name: string) {
+    await tx.category.updateMany({
       where: { id: categoryId, organizationId },
       data: { name },
     });
@@ -75,15 +75,15 @@ export const categoryRepository = {
    * asignaciones asociadas y `force` no está activo, lanza
    * `CategoryHasUsageError` para que la UI pida confirmación explícita.
    */
-  async deactivate(organizationId: string, categoryId: string, force = false) {
+  async deactivate(tx: TransactionClient, organizationId: string, categoryId: string, force = false) {
     if (!force) {
-      const usageCount = await prisma.expense.count({
+      const usageCount = await tx.expense.count({
         where: { organizationId, OR: [{ categoryId }, { subcategoryId: categoryId }] },
       });
       if (usageCount > 0) throw new CategoryHasUsageError();
     }
 
-    await prisma.category.updateMany({
+    await tx.category.updateMany({
       where: { id: categoryId, organizationId },
       data: { isActive: false },
     });

@@ -51,5 +51,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // `api` queda afuera: las rutas de API (p.ej. /api/cron/alerts) se
+  // autentican solas (header propio, nunca cookies de sesión de usuario) —
+  // ver app/api/cron/alerts/route.ts.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

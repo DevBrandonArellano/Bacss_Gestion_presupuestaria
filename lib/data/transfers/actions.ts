@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface ActionState {
   error?: string;
@@ -35,7 +36,9 @@ export async function createTransferAction(_prev: ActionState, formData: FormDat
   }
 
   try {
-    await transferRepository.create({ organizationId: context.organizationId, ...parsed.data });
+    await withOrgContext(context.organizationId, (tx) =>
+      transferRepository.create(tx, { organizationId: context.organizationId, ...parsed.data }),
+    );
   } catch (error) {
     return { error: error instanceof Error ? error.message : "No se pudo registrar la transferencia." };
   }

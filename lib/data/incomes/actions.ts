@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { incomeRepository } from "@/lib/data/repositories/income-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface ActionState {
   error?: string;
@@ -36,11 +37,13 @@ export async function createIncomeAction(_prev: ActionState, formData: FormData)
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
   }
 
-  await incomeRepository.create({
-    organizationId: context.organizationId,
-    createdById: context.userId,
-    ...parsed.data,
-  });
+  await withOrgContext(context.organizationId, (tx) =>
+    incomeRepository.create(tx, {
+      organizationId: context.organizationId,
+      createdById: context.userId,
+      ...parsed.data,
+    }),
+  );
 
   revalidatePath("/ingresos");
   return { success: true };

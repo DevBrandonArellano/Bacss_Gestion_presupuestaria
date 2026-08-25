@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/data/prisma";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 import type { ExpenseType } from "@prisma/client";
 
 export interface CreateExpenseInput {
@@ -15,8 +15,8 @@ export interface CreateExpenseInput {
 }
 
 export const expenseRepository = {
-  async listByOrganization(organizationId: string, limit = 50) {
-    return prisma.expense.findMany({
+  async listByOrganization(tx: TransactionClient, organizationId: string, limit = 50) {
+    return tx.expense.findMany({
       where: { organizationId },
       orderBy: { date: "desc" },
       take: limit,
@@ -24,22 +24,9 @@ export const expenseRepository = {
     });
   },
 
-  /** Suma de gastos por categoría (incluye subcategorías) dentro de un rango de fechas — insumo del BudgetEngine. */
-  async sumByCategory(organizationId: string, categoryId: string, from: Date, to: Date) {
-    const result = await prisma.expense.aggregate({
-      where: {
-        organizationId,
-        date: { gte: from, lte: to },
-        OR: [{ categoryId }, { subcategoryId: categoryId }],
-      },
-      _sum: { amount: true },
-    });
-    return Number(result._sum.amount ?? 0);
-  },
-
-  async create(input: CreateExpenseInput) {
+  async create(tx: TransactionClient, input: CreateExpenseInput) {
     if (input.subcategoryId) {
-      const subcategory = await prisma.category.findFirst({
+      const subcategory = await tx.category.findFirst({
         where: { id: input.subcategoryId, organizationId: input.organizationId },
       });
       if (!subcategory || subcategory.parentCategoryId !== input.categoryId) {
@@ -47,7 +34,7 @@ export const expenseRepository = {
       }
     }
 
-    return prisma.expense.create({
+    return tx.expense.create({
       data: {
         organizationId: input.organizationId,
         createdById: input.createdById,

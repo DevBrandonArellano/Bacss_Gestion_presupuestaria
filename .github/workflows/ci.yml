@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholders, no secrets reales: prisma.config.ts exige que DIRECT_URL
+      # exista incluso solo para `prisma generate` (postinstall) — no hace
+      # falta que conecte de verdad, CI no corre RUN_DB_TESTS. DATABASE_URL no
+      # la usa el CLI, pero next build sí la referencia (lib/data/prisma.ts).
+      DIRECT_URL: "postgresql://user:pass@localhost:5432/postgres"
+      DATABASE_URL: "postgresql://user:pass@localhost:6543/postgres?pgbouncer=true"
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run test
+
+      - run: npm run build

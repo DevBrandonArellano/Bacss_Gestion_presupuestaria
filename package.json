@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
+    "db:migrate": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio"
@@ -26,6 +26,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.32.0",
     "next": "16.3.1",
+    "next-themes": "^0.4.6",
     "pg": "^8.23.0",
     "prisma": "^7.9.1",
     "react": "19.2.8",

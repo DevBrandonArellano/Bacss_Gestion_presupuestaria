@@ -13,6 +13,8 @@ export interface CategoryRecommendationInput {
   remainingDays: number;
   /** Promedio de % usado en períodos anteriores, si hay historial disponible (sección 50, 73). */
   historicalAveragePercentUsed?: number;
+  /** Id de la asignación (`Budget2CategoryAllocation`) — si se conoce, permite ofrecer "aplicar redistribución" sin recalcular en la UI. */
+  allocationId?: string;
 }
 
 export interface RecommendationEngineConfig {
@@ -122,6 +124,10 @@ export function detectReallocationOpportunities(
       why: `${donor.categoryName} tiene ${money(donor.status.available)} disponibles (${Math.round(100 - donor.status.percentUsed)}% de su presupuesto sin usar).`,
       suggestion: `Considera revisar una redistribución de hasta ${money(suggestedAmount)} desde ${donor.categoryName} hacia ${risky.categoryName}.`,
       relatedCategoryIds: [risky.categoryId, donor.categoryId],
+      reallocation:
+        donor.allocationId && risky.allocationId
+          ? { fromAllocationId: donor.allocationId, toAllocationId: risky.allocationId, amountCents: suggestedAmount }
+          : undefined,
     });
   }
 

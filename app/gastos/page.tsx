@@ -4,24 +4,29 @@ import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context"
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { expenseRepository } from "@/lib/data/repositories/expense-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 function formatMoney(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre
+// un dia antes: estas fechas son date-only, coercidas a medianoche UTC.
 function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
 export default async function ExpensesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const [categories, accounts, expenses] = await Promise.all([
-    categoryRepository.listByOrganization(context.organizationId),
-    accountRepository.listByOrganization(context.organizationId),
-    expenseRepository.listByOrganization(context.organizationId),
-  ]);
+  const [categories, accounts, expenses] = await withOrgContext(context.organizationId, (tx) =>
+    Promise.all([
+      categoryRepository.listByOrganization(tx, context.organizationId),
+      accountRepository.listByOrganization(tx, context.organizationId),
+      expenseRepository.listByOrganization(tx, context.organizationId),
+    ]),
+  );
 
   const expenseCategories = categories
     .filter((c) => c.kind === "EXPENSE")

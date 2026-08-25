@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface ActionState {
   error?: string;
@@ -30,7 +31,9 @@ export async function createAccountAction(_prev: ActionState, formData: FormData
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
   }
 
-  await accountRepository.create({ organizationId: context.organizationId, ...parsed.data });
+  await withOrgContext(context.organizationId, (tx) =>
+    accountRepository.create(tx, { organizationId: context.organizationId, ...parsed.data }),
+  );
 
   revalidatePath("/cuentas");
   return { success: true };

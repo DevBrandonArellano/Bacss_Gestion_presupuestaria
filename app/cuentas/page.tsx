@@ -4,6 +4,7 @@ import { CreateTransferForm } from "@/components/transfers/create-transfer-form"
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 const TYPE_LABELS: Record<string, string> = {
   BANK: "Cuenta bancaria",
@@ -19,16 +20,22 @@ function formatMoney(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre
+// un dia antes: estas fechas son date-only, coercidas a medianoche UTC.
 function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
 export default async function AccountsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const accounts = await accountRepository.listByOrganization(context.organizationId);
-  const transfers = await transferRepository.listByOrganization(context.organizationId);
+  const [accounts, transfers] = await withOrgContext(context.organizationId, (tx) =>
+    Promise.all([
+      accountRepository.listByOrganization(tx, context.organizationId),
+      transferRepository.listByOrganization(tx, context.organizationId),
+    ]),
+  );
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8 p-8">

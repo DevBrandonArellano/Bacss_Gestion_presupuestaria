@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/data/prisma";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 import type { AccountType } from "@prisma/client";
 
 export interface CreateAccountInput {
@@ -11,15 +11,15 @@ export interface CreateAccountInput {
 }
 
 export const accountRepository = {
-  async listByOrganization(organizationId: string) {
-    return prisma.account.findMany({
+  async listByOrganization(tx: TransactionClient, organizationId: string) {
+    return tx.account.findMany({
       where: { organizationId, isArchived: false },
       orderBy: { name: "asc" },
     });
   },
 
-  async create(input: CreateAccountInput) {
-    return prisma.account.create({
+  async create(tx: TransactionClient, input: CreateAccountInput) {
+    return tx.account.create({
       data: {
         organizationId: input.organizationId,
         name: input.name,

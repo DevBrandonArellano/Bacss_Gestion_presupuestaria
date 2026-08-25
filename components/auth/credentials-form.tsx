@@ -15,6 +15,15 @@ interface CredentialsFormProps {
 export function CredentialsForm({ action, submitLabel, pendingLabel }: CredentialsFormProps) {
   const [state, formAction, isPending] = useActionState<AuthActionState, FormData>(action, {});
 
+  if (state.pending) {
+    return (
+      <p className="w-full max-w-sm rounded-lg border border-border p-4 text-sm text-muted-foreground">
+        Te enviamos un correo para confirmar tu cuenta. Revisa tu bandeja de entrada (y spam) y
+        sigue el enlace para poder iniciar sesión.
+      </p>
+    );
+  }
+
   return (
     <form action={formAction} className="flex w-full max-w-sm flex-col gap-4">
       <div className="flex flex-col gap-1.5">

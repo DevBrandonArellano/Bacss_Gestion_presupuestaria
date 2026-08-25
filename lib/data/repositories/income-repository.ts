@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/data/prisma";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 
 export interface CreateIncomeInput {
   organizationId: string;
@@ -12,8 +12,8 @@ export interface CreateIncomeInput {
 }
 
 export const incomeRepository = {
-  async listByOrganization(organizationId: string, limit = 50) {
-    return prisma.income.findMany({
+  async listByOrganization(tx: TransactionClient, organizationId: string, limit = 50) {
+    return tx.income.findMany({
       where: { organizationId },
       orderBy: { date: "desc" },
       take: limit,
@@ -21,8 +21,8 @@ export const incomeRepository = {
     });
   },
 
-  async create(input: CreateIncomeInput) {
-    return prisma.income.create({
+  async create(tx: TransactionClient, input: CreateIncomeInput) {
+    return tx.income.create({
       data: {
         organizationId: input.organizationId,
         createdById: input.createdById,

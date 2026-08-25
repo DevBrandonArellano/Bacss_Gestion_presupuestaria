@@ -3,12 +3,15 @@ import { CreateCategoryForm } from "@/components/categories/create-category-form
 import { DeactivateCategoryButton } from "@/components/categories/deactivate-category-button";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export default async function CategoriesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const categories = await categoryRepository.listByOrganization(context.organizationId);
+  const categories = await withOrgContext(context.organizationId, (tx) =>
+    categoryRepository.listByOrganization(tx, context.organizationId),
+  );
   const expenseCategories = categories.filter((c) => c.kind === "EXPENSE");
   const incomeCategories = categories.filter((c) => c.kind === "INCOME");
 

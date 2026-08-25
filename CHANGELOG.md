@@ -1,0 +1,39 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- **Panel de alertas de presupuesto** en el dashboard: avisa cuando una
+  categoría supera un umbral de gasto, cuando la proyección de cierre de mes
+  indica que va a excederse, cuando el ritmo de gasto es más rápido de lo
+  esperado, o cuando una categoría está muy poco utilizada. Si no hay nada que
+  avisar, el panel lo dice explícitamente ("Todo en orden").
+- **Panel de recomendaciones** en el dashboard: explica qué se detectó, por
+  qué, y qué se podría hacer al respecto — nunca una orden, siempre una
+  sugerencia.
+- **Redistribución asistida entre categorías**: cuando el sistema detecta que
+  una categoría está en riesgo y otra tiene margen disponible, ofrece mover un
+  monto sugerido entre ambas. El dinero **nunca se mueve solo**: requiere que
+  la persona confirme explícitamente la acción en dos pasos, y cada
+  redistribución aplicada queda registrada en un historial de auditoría.
+- **Alertas automáticas en segundo plano**: además de calcularse cada vez que
+  se abre el dashboard, las alertas de presupuesto ahora se revisan solas
+  cada 6 horas y quedan guardadas — no hace falta abrir la app para que el
+  sistema detecte que una categoría entró en riesgo, y cada persona de la
+  organización recibe una notificación in-app la primera vez que ocurre (no
+  se repite si la situación no cambió).
+
+### Fixed
+- Los tests de integración que verifican el proyecto contra la base de datos
+  real (Supabase) ahora se ejecutan correctamente al correr la suite
+  completa — antes fallaban por un problema de configuración y nunca llegaban
+  a probar la conexión real.
+- **Redistribución entre categorías más segura**: la validación del monto a
+  mover ahora considera lo que la categoría donante ya gastó, no solo lo que
+  tenía asignado. Antes era posible mover más dinero del que en realidad
+  quedaba disponible si alguien registraba un gasto justo antes de confirmar
+  la redistribución.

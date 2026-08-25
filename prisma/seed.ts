@@ -1,4 +1,9 @@
-import { prisma } from "@/lib/data/prisma";
+import { createPrismaClient } from "@/lib/data/prisma";
+
+// El seed corre con DIRECT_URL (rol owner de Postgres, sin restricciones de RLS)
+// en vez de DATABASE_URL, que a partir de la Fase 3 usa un rol de aplicacion
+// sin BYPASSRLS que no veria las filas insertadas por upsert.
+const prisma = createPrismaClient(process.env.DIRECT_URL);
 
 const DEMO_EMAIL = "demo@gestion-presupuestaria.local";
 

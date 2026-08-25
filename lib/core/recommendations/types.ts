@@ -6,6 +6,13 @@ export type RecommendationType =
 
 export type RecommendationPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
+export interface RecommendationReallocation {
+  fromAllocationId: string;
+  toAllocationId: string;
+  /** Monto sugerido en centavos — nunca se aplica solo, requiere confirmación explícita del usuario (sección 25-26, 110). */
+  amountCents: number;
+}
+
 export interface Recommendation {
   type: RecommendationType;
   priority: RecommendationPriority;
@@ -16,4 +23,6 @@ export interface Recommendation {
   /** Siempre en modo condicional, nunca una orden ni un movimiento automático (sección 25, 33, 110). */
   suggestion: string;
   relatedCategoryIds: string[];
+  /** Solo presente en REALLOCATION_OPPORTUNITY cuando se conocen los allocationId de ambas categorías — permite aplicar la sugerencia sin recalcular montos en la UI. */
+  reallocation?: RecommendationReallocation;
 }

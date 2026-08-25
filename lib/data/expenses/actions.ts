@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { expenseRepository } from "@/lib/data/repositories/expense-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface ActionState {
   error?: string;
@@ -41,11 +42,13 @@ export async function createExpenseAction(_prev: ActionState, formData: FormData
   }
 
   try {
-    await expenseRepository.create({
-      organizationId: context.organizationId,
-      createdById: context.userId,
-      ...parsed.data,
-    });
+    await withOrgContext(context.organizationId, (tx) =>
+      expenseRepository.create(tx, {
+        organizationId: context.organizationId,
+        createdById: context.userId,
+        ...parsed.data,
+      }),
+    );
   } catch (error) {
     return { error: error instanceof Error ? error.message : "No se pudo registrar el gasto." };
   }

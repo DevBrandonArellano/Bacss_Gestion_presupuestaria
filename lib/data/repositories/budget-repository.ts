@@ -1,6 +1,6 @@
 import { validateAllocations } from "@/lib/core/budget-engine";
 import { fromCents, toCents, type Cents } from "@/lib/core/money";
-import { prisma } from "@/lib/data/prisma";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 import type { AllocationType, BudgetPeriodType } from "@prisma/client";
 
 export interface CreateBudgetAllocationInput {
@@ -31,7 +31,7 @@ export class BudgetAllocationExceedsTotalError extends Error {
 }
 
 export const budgetRepository = {
-  async create(input: CreateBudgetInput) {
+  async create(tx: TransactionClient, input: CreateBudgetInput) {
     if (input.endDate <= input.startDate) {
       throw new Error("La fecha final debe ser posterior a la inicial.");
     }
@@ -49,7 +49,7 @@ export const budgetRepository = {
       throw new BudgetAllocationExceedsTotalError(validation.excess);
     }
 
-    return prisma.budget.create({
+    return tx.budget.create({
       data: {
         organizationId: input.organizationId,
         name: input.name,
@@ -70,8 +70,8 @@ export const budgetRepository = {
     });
   },
 
-  async listByOrganization(organizationId: string) {
-    return prisma.budget.findMany({
+  async listByOrganization(tx: TransactionClient, organizationId: string) {
+    return tx.budget.findMany({
       where: { organizationId },
       orderBy: { startDate: "desc" },
       include: { allocations: { include: { category: true } } },

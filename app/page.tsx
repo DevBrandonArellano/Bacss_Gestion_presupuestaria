@@ -1,18 +1,16 @@
 import { redirect } from "next/navigation";
+import { AlertsPanel } from "@/components/dashboard/alerts-panel";
 import { BudgetVsSpentChart } from "@/components/dashboard/budget-vs-spent-chart";
 import { CategoryDistributionChart } from "@/components/dashboard/category-distribution-chart";
+import { RecommendationsPanel } from "@/components/dashboard/recommendations-panel";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { StatusLegend } from "@/components/dashboard/status-legend";
 import { Button } from "@/components/ui/button";
-import { computeCategoryStatus } from "@/lib/core/budget-engine";
-import {
-  detectReallocationOpportunities,
-  evaluateCategoryRecommendations,
-  type CategoryRecommendationInput,
-} from "@/lib/core/recommendations/recommendation-engine";
 import { signOut } from "@/lib/data/auth/actions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
+import { computeBudgetAlerts, computeBudgetRecommendations } from "@/lib/data/repositories/insights-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 function formatMoney(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -22,27 +20,12 @@ export default async function DashboardPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const summary = await getDashboardSummary(context.organizationId);
+  const summary = await withOrgContext(context.organizationId, (tx) =>
+    getDashboardSummary(tx, context.organizationId),
+  );
 
-  const now = new Date();
-  const remainingDays = summary.budget
-    ? Math.max(Math.ceil((summary.budget.endDate.getTime() - now.getTime()) / 86_400_000), 0)
-    : 0;
-
-  const recommendationInputs: CategoryRecommendationInput[] = summary.categories.map((category) => ({
-    categoryId: category.categoryId,
-    categoryName: category.categoryName,
-    remainingDays,
-    status: computeCategoryStatus({
-      budgeted: Math.round(category.budgeted * 100),
-      spent: Math.round(category.spent * 100),
-    }),
-  }));
-
-  const recommendations = [
-    ...recommendationInputs.flatMap((input) => evaluateCategoryRecommendations(input)),
-    ...detectReallocationOpportunities(recommendationInputs),
-  ];
+  const alerts = computeBudgetAlerts(summary);
+  const recommendations = computeBudgetRecommendations(summary);
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
@@ -108,23 +91,9 @@ export default async function DashboardPage() {
             <StatusLegend />
           </section>
 
-          {recommendations.length > 0 ? (
-            <section className="flex flex-col gap-3">
-              <h2 className="text-lg font-medium">Recomendaciones</h2>
-              <p className="text-xs text-muted-foreground">
-                Sugerencias basadas en tus datos registrados — no constituyen asesoría financiera.
-              </p>
-              <ul className="flex flex-col gap-2">
-                {recommendations.map((rec, index) => (
-                  <li key={`${rec.type}-${index}`} className="rounded-lg border border-border p-3 text-sm">
-                    <p className="font-medium">{rec.whatDetected}</p>
-                    <p className="text-muted-foreground">{rec.why}</p>
-                    <p className="mt-1">{rec.suggestion}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          <AlertsPanel alerts={alerts} />
+
+          <RecommendationsPanel recommendations={recommendations} />
         </>
       )}
     </div>

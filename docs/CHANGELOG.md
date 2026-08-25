@@ -4,6 +4,179 @@
 > `docs/PROGRESS.md` (estado actual, se sobrescribe), este archivo es un
 > historial — nunca se borra, solo se agregan entradas nuevas arriba.
 
+## 2026-08-24
+
+### Sesión de QA en navegador — bloqueada de nuevo por la extensión de Chrome
+
+Se intentó cerrar el checklist pendiente de "Qué falta probar" (dark mode,
+paneles de alertas/recomendaciones, aplicar redistribución) con la extensión
+de Chrome ya disponible como herramienta. Bloqueada de nuevo: las
+herramientas `mcp__claude-in-chrome__*` cargaron correctamente, pero
+`list_connected_browsers` devolvió `[]` — ninguna instancia de la extensión
+está conectada a la cuenta todavía (bloqueo distinto al de sesiones
+anteriores, donde las herramientas ni siquiera estaban disponibles; el
+resultado práctico es el mismo).
+
+- No se creó ningún dato de prueba real en Supabase (sin navegador no hay
+  forma de pasar por el registro/login real).
+- Se dejó preparado un plan concreto de datos de prueba para disparar una
+  alerta real y una recomendación de redistribución real en cuanto se
+  desbloquee: categoría "Comida" al 90% de uso (dispara `THRESHOLD`/`RISK`) +
+  "Transporte" con sobrante (actúa de donante, sugiere mover $5). Detalle en
+  `docs/PROGRESS.md`.
+- Servidor de desarrollo (`npm run dev`, puerto 3000) quedó corriendo en
+  segundo plano por si se retoma pronto.
+
+## 2026-08-21
+
+### Conectividad Supabase confirmada + endurecimiento de redistribución
+
+Retomando la sesión anterior según `docs/PROGRESS.md`: se corrió
+`npm run test && npm run lint && npm run build` (limpios) y se confirmó que
+el corte hacia el puerto de Postgres de Supabase (5432/6543) era transitorio
+— `Test-NetConnection` abrió TCP en ambos puertos y `RUN_DB_TESTS=true npm
+run test` pasó 73/73 (el primer intento dio timeout de 5000ms en dos tests
+por arranque en frío de la conexión, no un problema real).
+
+- **`reallocation-repository.apply` endurecido** (TDD: test nuevo en rojo,
+  confirmado, luego implementación mínima, 73/73 en verde): el monto ahora se
+  valida contra el *disponible real* de la asignación donante (asignado −
+  gastado en el período del presupuesto vigente, calculado con
+  `tx.expense.aggregate` filtrado por `categoryId` y el rango de fechas del
+  presupuesto) en vez de solo contra lo asignado. Antes era posible mover más
+  dinero del que en realidad quedaba disponible si la categoría donante ya
+  tenía gastos registrados. Mensaje de `ReallocationExceedsAvailableError`
+  actualizado para reflejar "disponible" en vez de "asignado".
+- Pruebas de navegador (dark mode, paneles de alertas/recomendaciones)
+  quedaron bloqueadas esta sesión: la extensión de Chrome no estaba
+  conectada. Servidor de desarrollo (`npm run dev`) sí se dejó corriendo.
+
+### Fase 9 — Cron de alertas: persistencia + wiring a Vercel
+
+Con la conectividad confirmada, se implementó lo que faltaba de Fase 9
+(persistencia de alertas + cron), dejando fuera del alcance los providers
+reales de Email/WhatsApp (no hay `NotificationProvider` conectado a Resend
+todavía — ver `docs/ARCHITECTURE.md` §I/§M):
+
+- **`lib/data/repositories/alerts-repository.ts`** (nuevo, TDD: 2 tests en
+  rojo confirmados antes de implementar): `syncBudgetAlerts(tx,
+  organizationId)` corre las 4 reglas de `budget-alert-engine.ts` contra el
+  presupuesto activo y persiste en `BudgetAlert`. Anti-spam vía `dedupeKey`
+  compuesto (`${allocationId}:${dedupeKey del motor}`, ya que el dedupeKey del
+  motor no distingue categorías por sí solo): solo crea una `Notification`
+  in-app cuando el bucket es nuevo o se reabre tras estar `RESOLVED`; una
+  alerta activa que deja de dispararse se marca `RESOLVED` automáticamente.
+- **`app/api/cron/alerts/route.ts`** (nuevo): itera todas las organizaciones
+  (cada una en su propia transacción vía `withOrgContext`) y llama a
+  `syncBudgetAlerts`. Protegido por `CRON_SECRET` — sin la variable
+  configurada, rechaza todo con 401 (fail closed). Probado a mano contra el
+  dev server: 401 sin header, 200 con el header correcto.
+- **`vercel.json`** (nuevo): cron cada 6 horas (`0 */6 * * *`) apuntando a
+  `/api/cron/alerts` — ajustar si el proyecto termina en el plan Hobby de
+  Vercel (limita cron jobs a una vez al día).
+- **`proxy.ts`**: se excluyó `/api` del matcher — sin esto, el middleware
+  redirigía la ruta del cron a `/login` porque la trataba como página
+  protegida por sesión de usuario, cuando en realidad se autentica sola vía
+  `CRON_SECRET`.
+- `CRON_SECRET` ya estaba en `.env.example`; se le puso un valor random en
+  `.env.local` (solo para pruebas locales) — falta agregarlo en Vercel antes
+  de desplegar (ver "Bloqueadores activos" en `docs/PROGRESS.md`).
+- 75 tests en verde (antes 73). `lint`/`build` limpios, incluida la ruta
+  nueva (`ƒ /api/cron/alerts` en la salida de `next build`).
+
+**Hallazgo no relacionado, documentado pero no resuelto**: al correr el cron
+contra Supabase real para probarlo, apareció que el proyecto tiene ~70
+organizaciones de prueba acumuladas — los tests de integración existentes
+(`reallocation-repository`, `dashboard-repository`, `rls-isolation`) crean
+usuarios/organizaciones reales y nunca los borran. Se le agregó cleanup
+(`afterEach`) solo a `alerts-repository.test.ts` (el archivo nuevo de esta
+sesión); el resto queda igual, pendiente de decidir con el usuario. Detalle en
+`docs/PROGRESS.md`, "Bloqueadores activos".
+
+## 2026-08-19
+
+### Motores de alertas y recomendaciones conectados a UI (con redistribución auditada)
+
+Continuación de la sesión de producción de hoy. Detalle completo en
+`docs/PROGRESS.md` ("Motores de alertas y recomendaciones — ahora conectados a
+UI"); resumen:
+
+- `lib/data/repositories/insights-repository.ts` (nuevo): punto único donde
+  `budget-alert-engine.ts` y `recommendation-engine.ts` — ambos existían desde
+  ayer como lógica pura testeada, pero huérfanos, sin nada que los invocara —
+  se conectan al `DashboardSummary` real.
+- `components/dashboard/alerts-panel.tsx` y `recommendations-panel.tsx`
+  (nuevos) en el dashboard, con estado positivo explícito ("Todo en orden")
+  cuando no hay nada que mostrar.
+- Redistribución asistida: `apply-reallocation-button.tsx` (confirmación de
+  dos pasos) → Server Action `applyReallocationAction` →
+  `reallocation-repository.ts`, que mueve el monto entre dos
+  `Budget2CategoryAllocation` y registra `BudgetReallocation` + `AuditLog` en
+  la misma transacción. Nunca se mueve dinero sin confirmación explícita del
+  usuario (guardrail del brief original, sección 25-26, 110).
+- Fix de tooling: `vitest.config.mts` no cargaba `.env.local` — el flujo
+  documentado (`RUN_DB_TESTS=true npm run test`) nunca había llegado a
+  conectar con Supabase realmente. Corregido.
+- 72 tests en verde (antes 62), incluyendo 3 nuevos de integración contra
+  Supabase real para `reallocation-repository`. `lint` y `build` limpios.
+- **Pendiente**: prueba manual en navegador (solo se verificó con
+  build/tests), cron de Vercel para las alertas (Fase 9), endurecer la
+  validación de `reallocation-repository` contra el disponible real
+  (asignado − gastado) en vez de solo lo asignado.
+
+### Producción: desbloqueo y endurecimiento de Fases 1-8
+
+Sesión enfocada en llevar lo ya construido a producción — sin agregar fases
+nuevas del roadmap. Detalle completo del porqué y los bugs encontrados en
+`docs/PROGRESS.md` y `docs/ARCHITECTURE.md` §K; resumen aquí:
+
+- **Migraciones**: `prisma.config.ts` corregido para Prisma 7 (usa
+  `DIRECT_URL`, sin shadow database, que Supabase no permite crear). Migración
+  inicial generada y aplicada contra el proyecto Supabase real
+  (`nosbybetdmmkoyvlqomz`) — 24 tablas.
+- **RLS activo de verdad**: rol `app_user` creado sin `BYPASSRLS`. Los 7
+  repositorios de `lib/data/repositories/` refactorizados para recibir el
+  `TransactionClient` de `withOrgContext` en vez de importar `prisma` directo —
+  ahora es el patrón obligatorio. `prisma/rls-policies.sql` tenía 5 bugs reales
+  nunca antes probados contra Postgres (columnas snake_case vs. camelCase,
+  `uuid` vs. `text`, dos tablas con relación indirecta sin policy correcta, y
+  una policy en `memberships` que rompía el login por completo) — los cinco
+  corregidos y verificados con 3 tests de aislamiento nuevos
+  (`RUN_DB_TESTS=true npm run test`).
+- **Auth**: `app/auth/callback/route.ts` (Route Handler para confirmación de
+  email, antes no existía). `signUp` maneja el estado "confirma tu correo"
+  cuando `Confirm email` está activo en Supabase (antes redirigía como si
+  hubiera sesión). Provisioning del usuario (`ensureUserProvisioned`) separado
+  del camino de lectura (`getCurrentUserContext`, ahora con `cache()`) —
+  arregla una race condition real que rompía el login (dos requests
+  concurrentes chocando en el mismo `INSERT`).
+- **Bug de fechas**: `Intl.DateTimeFormat` sin `timeZone: "UTC"` mostraba un
+  día antes del ingresado en presupuestos/gastos/ingresos/transferencias
+  cuando el proceso corre en timezone negativo. Corregido en los 4 lugares.
+- **UI**: `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`,
+  `app/loading.tsx` (ninguno existía). Cabeceras de seguridad en
+  `next.config.ts`. Dark mode con `next-themes` (los estilos `.dark` ya
+  existían en `globals.css` pero nada los activaba) — build/lint limpios,
+  pendiente clickearlo en el navegador (ver nota de conectividad abajo).
+- **Rendimiento**: N+1 del dashboard resuelto — `dashboard-repository.ts`
+  pasó de una query por categoría a un solo `groupBy`, con test de integración
+  nuevo (`dashboard-repository.test.ts`) sin correr todavía contra la DB real
+  (ver nota de conectividad abajo).
+- **CI**: `.github/workflows/ci.yml` (lint + test + build en cada push/PR),
+  verificado localmente simulando el entorno de CI (solo env vars placeholder,
+  sin `.env.local`).
+- Camino feliz completo (registro → login → categorías → presupuesto → gasto →
+  ingreso → transferencia → dashboard) probado en navegador real, en local,
+  incluyendo los casos de rechazo (asignación excedida, categoría con uso) —
+  esta pasada fue **antes** de agregar dark mode y el fix del N+1, ver arriba.
+  **Pendiente**: repetirlo contra el deploy de Vercel — las variables de
+  entorno de producción todavía no están actualizadas.
+- **Conectividad**: a mitad de sesión se cortó el acceso al puerto de Postgres
+  de Supabase (5432/6543) — HTTPS y el resto de internet seguían funcionando,
+  así que no parece ser un problema del proyecto. Quedaron sin re-verificar
+  contra DB real: dark mode en navegador, `RUN_DB_TESTS=true npm run test`
+  con el código final, y el deploy de Vercel. Detalle en `docs/PROGRESS.md`.
+
 ## 2026-08-18
 
 ### Arquitectura aprobada

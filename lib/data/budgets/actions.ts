@@ -7,6 +7,7 @@ import {
   BudgetAllocationExceedsTotalError,
   budgetRepository,
 } from "@/lib/data/repositories/budget-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface BudgetActionState {
   error?: string;
@@ -61,20 +62,22 @@ export async function createBudgetAction(
   }
 
   try {
-    await budgetRepository.create({
-      organizationId: context.organizationId,
-      name: parsed.data.name,
-      periodType: parsed.data.periodType,
-      startDate: parsed.data.startDate,
-      endDate: parsed.data.endDate,
-      totalAmount: parsed.data.totalAmount,
-      allowFlexible: parsed.data.allowFlexible,
-      allocations: parsed.data.allocations.map((allocation) => ({
-        categoryId: allocation.categoryId,
-        amount: allocation.amount,
-        allocationType: "FIXED",
-      })),
-    });
+    await withOrgContext(context.organizationId, (tx) =>
+      budgetRepository.create(tx, {
+        organizationId: context.organizationId,
+        name: parsed.data.name,
+        periodType: parsed.data.periodType,
+        startDate: parsed.data.startDate,
+        endDate: parsed.data.endDate,
+        totalAmount: parsed.data.totalAmount,
+        allowFlexible: parsed.data.allowFlexible,
+        allocations: parsed.data.allocations.map((allocation) => ({
+          categoryId: allocation.categoryId,
+          amount: allocation.amount,
+          allocationType: "FIXED",
+        })),
+      }),
+    );
   } catch (error) {
     if (error instanceof BudgetAllocationExceedsTotalError) {
       return { error: error.message };

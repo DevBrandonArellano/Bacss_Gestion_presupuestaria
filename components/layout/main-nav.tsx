@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
@@ -11,12 +12,15 @@ const LINKS = [
 
 export function MainNav() {
   return (
-    <nav className="flex items-center gap-4 border-b border-border px-8 py-3 text-sm">
-      {LINKS.map((link) => (
-        <Link key={link.href} href={link.href} className="text-muted-foreground hover:text-foreground">
-          {link.label}
-        </Link>
-      ))}
+    <nav className="flex items-center justify-between gap-4 border-b border-border px-8 py-3 text-sm">
+      <div className="flex items-center gap-4">
+        {LINKS.map((link) => (
+          <Link key={link.href} href={link.href} className="text-muted-foreground hover:text-foreground">
+            {link.label}
+          </Link>
+        ))}
+      </div>
+      <ThemeToggle />
     </nav>
   );
 }
