@@ -13,7 +13,12 @@ arquitectura pensada desde el día uno para evolucionar a un SaaS multiempresa
 (multi-tenant, roles, aprobaciones, forecast departamental).
 
 Decisiones tomadas:
-- **Auth + DB**: Supabase (Postgres + Supabase Auth) como proveedor único.
+- **Auth + DB** (2026-12-04, reemplaza a Supabase): PostgreSQL propio
+  (Docker en local) + **Better Auth** sobre esa misma base. Sin proveedor
+  externo de identidad ni de datos: usuarios, sesiones y credenciales viven en
+  nuestras tablas. Motivo: la plataforma se despliega en infraestructura propia
+  (Nginx, API Gateway, Redis, Terraform — ver `docs/adr/`) y no se acepta deuda
+  técnica ni dependencia de un tercero para la identidad.
 - **Modelo de transacciones**: `Income` y `Expense` como entidades separadas (no una
   tabla `Transaction` unificada). `Transfer` se modela aparte porque no es ni
   ingreso ni gasto.
@@ -45,10 +50,10 @@ Next.js App (Vercel)
 ├─ Backend: Server Actions (mutaciones) + Route Handlers (webhooks, cron, exports)
 ├─ Capa de dominio (lib/core/*): pure TypeScript, sin Next ni Prisma
 │    BudgetEngine · BudgetAlertEngine · RecommendationEngine · NotificationService
-├─ Capa de datos (lib/data/*): Prisma + Supabase Auth + repositorios
+├─ Capa de datos (lib/data/*): Prisma + Better Auth + repositorios
 └─ Vercel Cron → evalúa alertas/proyecciones periódicamente (Fase 9, pendiente)
         ↓
-Supabase Postgres (RLS activo, aislamiento por organización)
+PostgreSQL 17 (RLS activo, aislamiento por organización)
 ```
 
 - **Frontend**: Next.js (App Router) + React + TypeScript + Tailwind + shadcn/ui +
@@ -56,10 +61,14 @@ Supabase Postgres (RLS activo, aislamiento por organización)
 - **Backend**: dentro del mismo proyecto Next.js. La capa de dominio (`lib/core/*`)
   es TypeScript puro sin dependencias de Next, así que si más adelante se necesita
   un servicio separado, se extrae sin reescribir lógica.
-- **Base de datos**: Supabase Postgres. Row Level Security (RLS) como segunda capa
+- **Base de datos**: PostgreSQL propio. Row Level Security (RLS) como segunda capa
   de aislamiento, además del filtro `organizationId` en cada query de la app.
-- **Autenticación**: Supabase Auth (email/password). La sesión se valida en
-  `proxy.ts` (antes `middleware.ts`, renombrado en Next.js 16).
+- **Autenticación**: Better Auth (`lib/data/auth/auth.ts`), email/password con
+  confirmación de email obligatoria (enlace por Resend). La sesión se valida en
+  `proxy.ts` (runtime Node en Next.js 16) y en `getCurrentUserContext`; la
+  cookie de sesión va firmada con `BETTER_AUTH_SECRET` y tiene un *cookie
+  cache* de 5 minutos para no consultar la base en cada request (una sesión
+  revocada puede seguir válida hasta 5 minutos).
 - **Cron / jobs programados**: Vercel Cron Jobs invocando Route Handlers protegidos
   por un secret (`CRON_SECRET`). Pendiente de implementar (Fase 9).
 - **Servicios externos**: Resend (email), WhatsApp Business Platform / Meta Cloud
@@ -74,9 +83,9 @@ Supabase Postgres (RLS activo, aislamiento por organización)
 | UI | Tailwind CSS + shadcn/ui (Base UI) | Componentes accesibles, look profesional tipo SaaS. |
 | Tema | next-themes | Toggle claro/oscuro + detección de `prefers-color-scheme`; los estilos `.dark` ya existían en `globals.css`. |
 | Gráficos | Recharts | Suficiente para los gráficos del dashboard/reportes. |
-| Base de datos | Supabase Postgres | Auth + Postgres + Storage + RLS en un solo proveedor. |
+| Base de datos | PostgreSQL 17 (propio) | RLS nativo, sin dependencia de proveedor; mismo motor en local (Docker), tests (efímero) y producción. |
 | ORM | Prisma 7 (`@prisma/adapter-pg`) | `Decimal` nativo para montos, migraciones declarativas, buen soporte de jerarquías y multi-tenancy. |
-| Auth | Supabase Auth | Se combina con `Membership`/roles propios para el modo empresa. |
+| Auth | Better Auth (Prisma adapter) | Open source, guarda todo en nuestro Postgres; se combina con `Membership`/roles propios para el modo empresa. |
 | Validación | Zod | En el borde de cada Server Action. |
 | Email | Resend | Buena DX, templates React Email. |
 | WhatsApp | Meta WhatsApp Business Cloud API (oficial) | Única opción que no arriesga bloqueo de cuenta. |
@@ -206,10 +215,22 @@ autentican solas (nunca con la cookie de sesión de usuario).
 
 ## K. Base de datos
 
-Supabase Postgres. RLS activo (`prisma/rls-policies.sql`), usando una variable de
-sesión (`app.current_organization_id`) fijada por transacción
-(`lib/data/with-org-context.ts`) — funciona con conexiones de Prisma, a
-diferencia de depender solo de `auth.uid()`.
+PostgreSQL 17. RLS activo (`prisma/rls-policies.sql`, idempotente), usando una
+variable de sesión (`app.current_organization_id`) fijada por transacción
+(`lib/data/with-org-context.ts`) — funciona con cualquier conexión de Prisma,
+sin depender de un proveedor de identidad.
+
+**Entornos**: desarrollo en `docker-compose.yml` (puerto 54320, persistente);
+tests en `docker-compose.test.yml` (puerto 54329, en memoria, se recrea en cada
+`npm run verify`). `scripts/db/bootstrap.ts` aplica migraciones
+(`prisma migrate deploy`) + RLS + rol `app_user` en ambos, y se niega a correr
+contra una base que no sea `localhost`.
+
+**Tablas de auth** (`sessions`, `auth_accounts`, `verifications`): sin RLS, igual
+que `users`/`memberships` — Better Auth las consulta antes de conocer la
+organización. `AuthAccount` (credenciales) es distinto de `Account` (cuentas
+financieras). La organización personal se crea en el hook `user.create.after`
+de Better Auth.
 
 **Roles**: `DATABASE_URL` (runtime de la app) usa `app_user`, un rol de Postgres
 sin `BYPASSRLS` y que no es dueño de las tablas (los superusuarios y dueños
@@ -275,19 +296,18 @@ curso o pendiente.
 
 - Proyección lineal simple puede generar desconfianza → documentar la metodología
   en la UI, dejar `ProjectionEngine` abierto a metodologías más avanzadas.
-- Acoplamiento a Supabase (Auth+DB+Storage) → mitigado manteniendo `lib/core`
-  independiente; solo `lib/data` toca Supabase.
+- Operar Postgres y auth propios (backups, parches, rotación de secretos) es
+  responsabilidad nuestra → se gestiona como código (Terraform, ver `docs/adr/`).
 - `Income`/`Expense` separados complica "todos los movimientos de una cuenta" →
   mitigado con una vista `AccountLedgerView` (UNION), pendiente de crear.
 - RLS mal configurado es el riesgo de seguridad más alto en multi-tenant →
   mitigado con tests de aislamiento automatizados
-  (`lib/data/__tests__/rls-isolation.test.ts`, `RUN_DB_TESTS=true npm run
-  test`) — pero **solo corren a mano**, no en CI (`.github/workflows/ci.yml`
-  no tiene una DB real disponible). Correrlos manualmente después de tocar
-  `prisma/schema.prisma` o `prisma/rls-policies.sql`.
+  (`lib/data/__tests__/rls-isolation.test.ts`) que corren en cada
+  `npm run verify` contra un Postgres efímero. Pendiente: correrlos también en
+  el pipeline de GitLab CI (servicio Postgres).
 
 ## P. Decisiones pendientes
 
-- Backups: por decidir entre plan Pro de Supabase (backups diarios + PITR) o
-  `pg_dump` programado — ver `docs/PROGRESS.md`.
-- Nombre definitivo del proyecto/dominio para Vercel.
+- Backups de Postgres en producción (PITR con WAL archiving vs. `pg_dump`
+  programado) — depende del destino de despliegue (`docs/adr/`).
+- Nombre definitivo del proyecto/dominio.

@@ -1,31 +1,23 @@
 import { prisma } from "@/lib/data/prisma";
 
 /**
- * Crea la fila `User` y, si es la primera vez que aparece, su organización
- * personal (sección 53 del brief). Se llama explícitamente desde signIn,
- * signUp y el callback de confirmación de email — nunca desde el camino de
- * lectura (`getCurrentUserContext`), que antes hacía este mismo upsert en
- * cada render. Con layout.tsx y la página renderizando en paralelo, dos
- * upserts concurrentes con el mismo `id` podían chocar contra el unique
- * constraint (uno gana el INSERT, el otro revienta) en vez de resolverse
- * como update — de ahí que este paso viva solo en las acciones de auth,
- * que se invocan una única vez por login/registro.
+ * Crea la organización personal del usuario si todavía no tiene ninguna
+ * (sección 53 del brief). Idempotente.
+ *
+ * Se llama desde el hook `user.create.after` de Better Auth (lib/data/auth/auth.ts)
+ * y, como red de seguridad, desde `signIn` — nunca desde el camino de lectura
+ * (`getCurrentUserContext`): con layout.tsx y la página renderizando en
+ * paralelo, escrituras concurrentes desde ahí chocaban entre sí.
  */
-export async function ensureUserProvisioned(authUser: { id: string; email: string }): Promise<void> {
-  const user = await prisma.user.upsert({
-    where: { id: authUser.id },
-    update: {},
-    create: { id: authUser.id, email: authUser.email },
-  });
-
-  const membership = await prisma.membership.findFirst({ where: { userId: user.id } });
+export async function ensureUserProvisioned(userId: string): Promise<void> {
+  const membership = await prisma.membership.findFirst({ where: { userId } });
   if (membership) return;
 
   await prisma.organization.create({
     data: {
       name: "Personal",
       type: "PERSONAL",
-      memberships: { create: { userId: user.id, role: "OWNER" } },
+      memberships: { create: { userId, role: "OWNER" } },
     },
   });
 }

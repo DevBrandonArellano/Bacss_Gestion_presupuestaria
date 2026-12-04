@@ -24,13 +24,20 @@ enum MembershipRole {
   VIEWER
 }
 
+// `User` es a la vez la entidad de negocio y el usuario de Better Auth
+// (lib/data/auth/auth.ts). Los campos `name`, `email`, `emailVerified`,
+// `image`, `createdAt` y `updatedAt` son los que Better Auth espera.
 model User {
-  id        String   @id @default(uuid()) // = auth.users.id de Supabase
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String   @id @default(uuid())
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  name          String
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
+  sessions                Session[]
+  authAccounts            AuthAccount[]
   memberships             Membership[]
   createdExpenses         Expense[]                @relation("ExpenseCreatedBy")
   createdIncomes          Income[]                 @relation("IncomeCreatedBy")
@@ -42,6 +49,64 @@ model User {
   auditLogs               AuditLog[]
 
   @@map("users")
+}
+
+// ============================================================
+// Autenticación (Better Auth) — sin RLS, igual que users/memberships:
+// se resuelven ANTES de conocer la organización (ver rls-policies.sql).
+// ============================================================
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// Credenciales de login (password hasheado, o tokens de un proveedor OAuth
+// futuro). NO confundir con `Account` (cuentas financieras).
+model AuthAccount {
+  id                    String    @id @default(uuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+// Tokens de un solo uso (confirmación de email, reset de contraseña).
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
 }
 
 model Organization {

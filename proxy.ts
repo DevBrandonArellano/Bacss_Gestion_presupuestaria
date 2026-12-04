@@ -1,58 +1,37 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { auth } from "@/lib/data/auth/auth";
 
-const PUBLIC_PATHS = ["/login", "/registro", "/auth/callback"];
+const PUBLIC_PATHS = ["/login", "/registro"];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => pathname.startsWith(path));
 }
 
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  // Validación real de la sesión (firma de la cookie + vigencia), no solo
+  // "existe una cookie": una cookie falsificada o expirada no pasa. Proxy corre
+  // en el runtime de Node en Next.js 16, así que puede usar Better Auth/Prisma.
+  const session = await auth.api.getSession({ headers: request.headers });
+  const { pathname } = request.nextUrl;
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
-
-  // IMPORTANTE: getUser() valida el JWT contra el servidor de Supabase Auth
-  // (a diferencia de getSession(), que solo lee la cookie sin verificarla).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user && !isPublicPath(request.nextUrl.pathname)) {
+  if (!session && !isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (user && isPublicPath(request.nextUrl.pathname)) {
+  if (session && isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
   }
 
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {
-  // `api` queda afuera: las rutas de API (p.ej. /api/cron/alerts) se
-  // autentican solas (header propio, nunca cookies de sesión de usuario) —
-  // ver app/api/cron/alerts/route.ts.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // `api` queda afuera: /api/auth/* son los endpoints de Better Auth (el enlace
+  // de confirmación llega sin sesión) y /api/cron/* se autentica con su propio
+  // header, nunca con cookies de sesión — ver app/api/cron/alerts/route.ts.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

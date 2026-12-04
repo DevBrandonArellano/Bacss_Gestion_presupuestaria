@@ -17,7 +17,11 @@ SaaS multiempresa (multi-tenant, roles, aprobaciones, forecast departamental).
 ## Stack
 
 Next.js 16 (App Router) · TypeScript · Tailwind CSS · shadcn/ui (Base UI) ·
-Recharts · Prisma 7 · Supabase (Postgres + Auth) · Zod · Resend · Vitest
+Recharts · Prisma 7 · PostgreSQL 17 · Better Auth · Zod · Resend · Vitest ·
+Docker
+
+Sin servicios gestionados de terceros para datos ni identidad: la base de datos
+y la autenticación viven en nuestro propio Postgres.
 
 ## Principios de diseño
 
@@ -32,42 +36,67 @@ Recharts · Prisma 7 · Supabase (Postgres + Auth) · Zod · Resend · Vitest
   sugiere, nunca mueve dinero ni recomienda productos financieros. Toda
   redistribución requiere confirmación explícita del usuario.
 - **Dinero sin floats**: `lib/core/money.ts` opera en centavos enteros.
+- **Nada se da por terminado sin pasar `npm run verify`** (ver "Bucle de
+  verificación").
 
 ## Setup local
 
+Requisitos: Node.js 22+ y Docker.
+
 ```bash
 npm install
-cp .env.example .env.local   # completar con las credenciales de Supabase/Resend
+cp .env.example .env.local      # y completar BETTER_AUTH_SECRET (ver el comentario del archivo)
+npm run db:up                   # Postgres 17 en Docker (puerto 54320)
+npm run db:reset                # migraciones + RLS + rol app_user + seed
 npm run dev
 ```
 
-> Sin completar `.env.local` con credenciales reales de Supabase, la app compila
-> y los tests de dominio pasan, pero el login y cualquier lectura/escritura de
-> datos no funcionan. El proyecto Supabase de este repo ya existe
-> (`nosbybetdmmkoyvlqomz`) — pedir las credenciales al resto del equipo o crear
-> un proyecto propio. Ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#k-base-de-datos)
-> para el detalle de roles (`app_user` vs. owner) antes de completar
-> `DATABASE_URL`/`DIRECT_URL`.
+Entra con el usuario demo `demo@gestion-presupuestaria.local` / `demo-password`
+(configurable con `SEED_DEMO_PASSWORD`). Sin `RESEND_API_KEY`, el enlace para
+confirmar una cuenta nueva se imprime en la consola del servidor.
+
+## Bucle de verificación
+
+```bash
+npm run verify
+```
+
+Lint → tipos (`next typegen && tsc`) → levanta un Postgres **efímero** de tests
+(Docker, puerto 54329, en memoria) → lo recrea con migraciones + RLS + `app_user`
+→ corre todos los tests, incluidos los de integración y aislamiento RLS → build.
+Es el bucle que debe pasar cualquier cambio (humano o agente) antes de darse por
+terminado.
+
+Guardrails: los tests de BD (`RUN_DB_TESTS=true`) solo aceptan URLs de
+`localhost` (`vitest.config.mts`), y `scripts/db/bootstrap.ts` y el seed se niegan
+a correr contra una base remota.
 
 ## Scripts
 
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo |
-| `npm run build` | Build de producción (incluye chequeo de TypeScript) |
+| `npm run build` | Build de producción |
 | `npm run lint` | ESLint |
-| `npm run test` | Tests de dominio (Vitest, `lib/**/*.test.ts`) |
-| `npm run test:watch` | Tests en modo watch |
-| `npm run db:generate` | Regenera el cliente de Prisma |
-| `npm run db:migrate` | Genera a `stdout` el SQL del diff entre la DB real y `schema.prisma` (ver "Crear una migración nueva" abajo) |
-| `npm run db:deploy` | Aplica las migraciones pendientes de `prisma/migrations/` (usa `DIRECT_URL`) |
-| `npm run db:seed` | Carga datos demo (usuario, organización, categorías, cuenta) |
-| `npm run db:studio` | Abre Prisma Studio |
+| `npm run typecheck` | Genera los tipos de rutas de Next y corre `tsc` |
+| `npm run test` | Tests de dominio (sin base de datos) |
+| `npm run test:db` | Todos los tests, incluidos los de integración (requiere la BD de tests) |
+| `npm run verify` | Bucle completo (ver arriba) |
+| `npm run db:up` / `db:down` | Levanta / detiene el Postgres de desarrollo |
+| `npm run db:setup` | Aplica migraciones + RLS + rol `app_user` (conserva datos) |
+| `npm run db:reset` | Borra la base de desarrollo, la recrea y carga el seed |
+| `npm run db:test:up` / `db:test:reset` / `db:test:down` | Lo mismo para la base efímera de tests |
+| `npm run db:migrate` | Imprime el SQL del diff entre la base (`DIRECT_URL`) y `schema.prisma` |
+| `npm run db:deploy` | Aplica migraciones pendientes (`prisma migrate deploy`) |
+| `npm run db:seed` | Datos demo (solo en bases locales) |
+| `npm run db:studio` | Prisma Studio |
 
 ## Estructura
 
 ```
 app/                      Rutas y páginas (Next.js App Router)
+  api/auth/[...all]/        Endpoints de Better Auth (p. ej. verificación de email)
+  api/cron/alerts/          Cron de alertas (protegido por CRON_SECRET)
 components/
   ui/                      Primitivos de shadcn (Button, Input, Select, ...)
   <feature>/                Componentes de cada módulo (dashboard, budgets, ...)
@@ -82,18 +111,22 @@ lib/
   data/                     Acceso a datos y adaptadores externos
     prisma.ts                  Cliente Prisma singleton (driver adapter @prisma/adapter-pg)
     with-org-context.ts        Fija la variable de sesión para RLS por transacción
-    supabase/                  Clientes de Supabase Auth (browser/server)
-    auth/                      Resolución de usuario/organización + Server Actions de auth
+    auth/                      Better Auth (auth.ts), Server Actions de login/registro, contexto de usuario
     repositories/               Un repositorio Prisma por entidad, scoped por organizationId
     <feature>/actions.ts        Server Actions validadas con Zod por módulo
 prisma/
-  schema.prisma              Modelo de datos completo
-  rls-policies.sql           Políticas RLS (aplicar manualmente, ver docs/ARCHITECTURE.md §K)
+  schema.prisma              Modelo de datos completo (incluye tablas de auth)
+  migrations/                Migraciones SQL versionadas
+  rls-policies.sql           Políticas RLS (idempotente; la aplica scripts/db/bootstrap.ts)
   seed.ts                    Datos demo
+scripts/db/                 bootstrap.ts (migraciones + RLS + app_user) y permisos del rol
+docker-compose.yml          Postgres de desarrollo
+docker-compose.test.yml     Postgres efímero de tests
 docs/
   ARCHITECTURE.md            Arquitectura aprobada
   PROGRESS.md                Estado de avance y cómo retomar el trabajo
   CHANGELOG.md               Historial cronológico sesión a sesión
+  adr/, platform/            Decisiones y plan de la plataforma (gateway, colas, observabilidad)
 ```
 
 **Regla de dependencia**: `lib/core` nunca importa de `lib/data`, `app/` ni
@@ -102,85 +135,39 @@ testear el 100% de la lógica financiera sin una base de datos.
 
 ## Crear una migración nueva
 
-Prisma 7 + Supabase no soportan `prisma migrate dev` (necesita crear una shadow
-database, y el rol de aplicación no tiene permiso). El flujo es generar el SQL a
-mano y aplicarlo:
-
 ```bash
-npm run db:migrate > prisma/migrations/<timestamp>_<nombre>/migration.sql
-# revisar el SQL generado antes de aplicarlo
-npm run db:deploy
+npm run db:test:up && npm run db:test:reset      # base con todas las migraciones actuales
+DIRECT_URL="postgresql://postgres:postgres@localhost:54329/gestion_test" \
+  npm run --silent db:migrate > prisma/migrations/<n>_<nombre>/migration.sql
+# revisar el SQL generado, luego:
+npm run verify
 ```
 
-`db:migrate` compara la DB real (`DIRECT_URL`) contra `schema.prisma`; `db:deploy`
-aplica lo que falte. Nunca editar `prisma/migrations/` a mano ni borrar carpetas ya
-aplicadas.
+`db:migrate` compara la base contra `schema.prisma` y emite solo la diferencia.
+Nunca editar ni borrar migraciones ya aplicadas. **Toda tabla nueva con
+`organizationId` debe agregarse a `prisma/rls-policies.sql`** (ver
+`docs/ARCHITECTURE.md` §K) con su test de aislamiento.
 
-> El CLI de Prisma imprime avisos informativos ("injected env...") en `stdout`
-> antes del SQL — revisar el archivo generado y borrar esas líneas si quedaron
-> mezcladas antes de aplicar la migración.
+## Variables de entorno
 
-## Despliegue en Vercel
+Ver `.env.example` (comentado). Resumen: `DATABASE_URL` (rol `app_user`, sin
+`BYPASSRLS`), `DIRECT_URL` (rol owner, solo migraciones/seed),
+`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`,
+`CRON_SECRET`.
 
-El stack se eligió específicamente para Vercel (Next.js nativo, Prisma con driver
-adapter compatible con runtime Node, `@prisma/client` y `pg` ya vienen en la lista
-de paquetes que Next.js externaliza automáticamente en Server Components/Route
-Handlers — no requiere `serverExternalPackages` manual).
+## Despliegue
 
-**Ya resuelto:**
-- `postinstall: prisma generate` en `package.json` — genera el cliente de Prisma
-  automáticamente en cada `npm install`, incluido el que corre Vercel al buildear.
-- Ningún Route Handler ni página fuerza `runtime = "edge"`, así que Prisma (que
-  requiere Node.js) funciona sin configuración adicional. `proxy.ts` (antes
-  `middleware.ts`) sí corre en Edge por defecto, pero solo usa `@supabase/ssr`
-  (compatible con Edge), no Prisma.
-
-**Checklist antes de desplegar:**
-1. En Vercel → Project Settings → Environment Variables, agregar **para los
-   entornos Build *y* Runtime** (no solo Runtime): `DATABASE_URL`, `DIRECT_URL`,
-   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `CRON_SECRET` (cualquier
-   valor secreto random — Vercel lo reenvía como header `Authorization: Bearer`
-   en cada invocación del cron, ver punto 4). Esto es importante porque
-   `prisma.config.ts` lanza un error si `DATABASE_URL`/`DIRECT_URL` faltan
-   **incluso solo para generar el cliente** (no hace falta que la conexión sea
-   válida en build time, pero la variable debe existir).
-2. Confirmar que `DATABASE_URL` apunta a la conexión **pooled** de Supabase
-   (puerto 6543, `?pgbouncer=true`) usando el rol **`app_user`** (sin
-   `BYPASSRLS` — ver `docs/ARCHITECTURE.md` §K), formato
-   `app_user.<project-ref>` como usuario. `DIRECT_URL` apunta a la conexión
-   **directa** (puerto 5432) con el rol owner (`postgres.<project-ref>`) — la
-   usan Prisma Migrate y el seed, nunca el runtime de la app.
-3. Correr `npm run db:deploy` (o configurarlo como *Build Command* adicional) para
-   aplicar migraciones en producción antes del primer deploy con datos reales.
-   Si el schema cambió, aplicar también `npx prisma db execute --file
-   prisma/rls-policies.sql` con el rol owner.
-4. **Cron de alertas (Fase 9)**: `vercel.json` define un cron cada 6 horas
-   (`0 */6 * * *`) que invoca `app/api/cron/alerts/route.ts`, protegido por
-   `CRON_SECRET` (punto 1 arriba) — persiste `BudgetAlert` por organización y
-   crea `Notification` in-app con anti-spam. Revisar el plan de Vercel: el
-   plan Hobby limita la frecuencia de los cron jobs a una vez al día, así que
-   en ese plan hay que ajustar el `schedule` (ver `docs/ARCHITECTURE.md` §G/§J).
-   Providers reales de Email/WhatsApp siguen pendientes.
-5. Opcional: fijar la región de las funciones de Vercel (`regions` en
-   `vercel.json`) a la misma región del proyecto Supabase (`us-east-1`) para
-   minimizar latencia — no configurado todavía.
+El destino de despliegue (contenedores con Nginx, API Gateway, Redis, workers y
+Terraform) se define en `docs/adr/` y `docs/platform/PLAN.md`. En cualquier
+destino: aplicar `npm run db:deploy` + `prisma/rls-policies.sql` con el rol owner,
+crear el rol `app_user` sin `BYPASSRLS` con los permisos de `scripts/db/app-user.sql`,
+y en producción `RESEND_API_KEY` es obligatoria (sin ella el registro falla a
+propósito, en vez de crear cuentas que nunca pueden confirmarse).
 
 ## Tests
 
-```bash
-npm run test
-```
-
-65 tests cubren `lib/core/` con los ejemplos numéricos exactos del brief original
-(proyecciones, umbrales, redistribuciones, variaciones) y los casos extremos
-(presupuesto en 0, primer/último día del período, meses de 28 días, etc.). Los
-10 tests de integración contra la DB real (`lib/data/__tests__/`) — aislamiento
-RLS, agregación del dashboard, redistribución (incluye disponible real) y
-persistencia de alertas — se saltan automáticamente sin base de datos;
-activarlos con `RUN_DB_TESTS=true npm run test` una vez conectado a Supabase.
-**Nota**: salvo `alerts-repository.test.ts`, estos tests de integración no
-limpian lo que crean — corren contra el mismo proyecto Supabase que dev/prod
-(ver `docs/PROGRESS.md`, "Bloqueadores activos"). No
-corren en CI (`.github/workflows/ci.yml` no tiene una DB real) — correrlos a mano
-después de tocar `prisma/schema.prisma` o cualquier repositorio.
+83 tests: los de `lib/core/` cubren los ejemplos numéricos exactos del brief
+(proyecciones, umbrales, redistribuciones, variaciones y casos extremos); los de
+`lib/data/__tests__/` (aislamiento RLS, agregación del dashboard, redistribución,
+persistencia de alertas) corren contra el Postgres efímero con `npm run test:db`
+o `npm run verify`.

@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Cuentas de usuario propias**: el registro, el inicio de sesión y la
+  confirmación por correo ahora funcionan sobre la base de datos del propio
+  sistema, sin depender de un servicio externo. Al registrarte recibes un
+  correo con un enlace; al abrirlo, tu cuenta queda confirmada y entras
+  directamente. Si intentas entrar sin haber confirmado, te reenviamos el
+  enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
+
 ### Added
 - **Panel de alertas de presupuesto** en el dashboard: avisa cuando una
   categoría supera un umbral de gasto, cuando la proyección de cierre de mes

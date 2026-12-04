@@ -1,0 +1,26 @@
+# Postgres de DESARROLLO (persistente). Reemplaza a Supabase.
+#   npm run db:up      -> levanta el contenedor
+#   npm run db:setup   -> migraciones + RLS + rol app_user (conserva datos)
+#   npm run db:reset   -> borra todo, re-aplica y carga el seed
+#   npm run db:down    -> detiene el contenedor (los datos quedan en el volumen)
+# Los tests usan OTRA base, efímera: docker-compose.test.yml.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: gestion-presupuestaria-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gestion
+    ports:
+      - "54320:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestion"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

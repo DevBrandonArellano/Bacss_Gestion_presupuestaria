@@ -7,14 +7,18 @@
 -- rechazan cualquier fila que no pertenezca a esa organización, incluso si un bug de
 -- la aplicación olvidara el filtro.
 --
--- Ejecutar después de aplicar las migraciones de Prisma:
---   npx prisma db execute --file prisma/rls-policies.sql
+-- Ejecutar después de aplicar las migraciones de Prisma (lo hace
+-- `scripts/db/bootstrap.ts`). Es idempotente: se puede re-aplicar sin borrar datos.
+--
+-- Tablas de autenticación (`sessions`, `auth_accounts`, `verifications`) NO
+-- tienen RLS, por la misma razón que `users`/`memberships`: Better Auth las
+-- consulta antes de saber a qué organización pertenece el usuario.
 --
 -- IMPORTANTE: el rol de Postgres que usa `DATABASE_URL` (runtime de la app) NO debe
 -- tener BYPASSRLS ni ser dueño de las tablas (los superusuarios y dueños de tabla
--- ignoran RLS incluso con FORCE ROW LEVEL SECURITY). En Supabase, crear un rol de
--- aplicación dedicado sin BYPASSRLS y usarlo en DATABASE_URL; `DIRECT_URL`
--- (usada solo por Prisma Migrate) sí puede usar el rol owner/postgres.
+-- ignoran RLS incluso con FORCE ROW LEVEL SECURITY). La app usa el rol `app_user`
+-- (sin BYPASSRLS, lo crea `scripts/db/bootstrap.ts`) en DATABASE_URL; `DIRECT_URL`
+-- (migraciones, seed, mantenimiento) usa el rol owner `postgres`.
 --
 -- NOTA: los ids (`id`, `organizationId`, `userId`, ...) son `String @default(uuid())`
 -- en schema.prisma SIN `@db.Uuid`, así que Postgres los guarda como TEXT, no uuid —
@@ -44,6 +48,7 @@ begin
   loop
     execute format('alter table %I enable row level security', t);
     execute format('alter table %I force row level security', t);
+    execute format('drop policy if exists org_isolation on %I', t);
     execute format(
       'create policy org_isolation on %I using ("organizationId" = app.current_organization_id())',
       t
@@ -55,6 +60,7 @@ end $$;
 -- budgetId. budget_versions, a su vez, cuelga de una allocation (dos saltos).
 alter table budget_category_allocations enable row level security;
 alter table budget_category_allocations force row level security;
+drop policy if exists org_isolation on budget_category_allocations;
 create policy org_isolation on budget_category_allocations
   using (
     "budgetId" in (select id from budgets where "organizationId" = app.current_organization_id())
@@ -62,6 +68,7 @@ create policy org_isolation on budget_category_allocations
 
 alter table budget_versions enable row level security;
 alter table budget_versions force row level security;
+drop policy if exists org_isolation on budget_versions;
 create policy org_isolation on budget_versions
   using (
     "allocationId" in (
@@ -83,6 +90,7 @@ create policy org_isolation on budget_versions
 -- organizationId propio).
 alter table notifications enable row level security;
 alter table notifications force row level security;
+drop policy if exists own_notifications on notifications;
 create policy own_notifications on notifications
   using (
     "userId" in (
@@ -92,6 +100,7 @@ create policy own_notifications on notifications
 
 alter table notification_preferences enable row level security;
 alter table notification_preferences force row level security;
+drop policy if exists own_notification_preferences on notification_preferences;
 create policy own_notification_preferences on notification_preferences
   using (
     "userId" in (

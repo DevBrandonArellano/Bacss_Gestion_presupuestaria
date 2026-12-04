@@ -7,9 +7,8 @@ import { PrismaNotificationPreferenceResolver } from "@/lib/data/notifications/p
 /**
  * Ensambla un `NotificationService` real. Sin `RESEND_API_KEY` configurada,
  * arma el servicio sin ningún provider (no rompe: simplemente no hay ningún
- * canal externo activo) — mismo patrón que la persistencia remota opcional
- * de Supabase en `Bacss_Calculadora_finanzas` (ADR 0013 de ese proyecto):
- * la ausencia de credenciales degrada la funcionalidad, nunca tira la app.
+ * canal externo activo): la ausencia de credenciales degrada la
+ * funcionalidad, nunca tira la app.
  */
 export function createNotificationService(): NotificationService {
   const apiKey = process.env.RESEND_API_KEY;

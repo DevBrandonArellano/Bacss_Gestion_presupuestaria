@@ -10,8 +10,8 @@ const runDbTests = process.env.RUN_DB_TESTS === "true";
 
 describe.runIf(runDbTests)("aislamiento RLS entre organizaciones", () => {
   it("una organización no puede leer categorías de otra organización", async () => {
-    const userA = await prisma.user.create({ data: { email: `a-${Date.now()}@test.local` } });
-    const userB = await prisma.user.create({ data: { email: `b-${Date.now()}@test.local` } });
+    const userA = await prisma.user.create({ data: { email: `a-${Date.now()}@test.local`, name: "Test" } });
+    const userB = await prisma.user.create({ data: { email: `b-${Date.now()}@test.local`, name: "Test" } });
 
     const orgA = await prisma.organization.create({
       data: { name: "Org A", memberships: { create: { userId: userA.id, role: "OWNER" } } },
@@ -35,8 +35,8 @@ describe.runIf(runDbTests)("aislamiento RLS entre organizaciones", () => {
     // El filtro explícito de la app (where: { organizationId }) es la barrera
     // principal; este caso prueba la barrera de RLS por sí sola, simulando un
     // bug de la aplicación que olvidó el filtro.
-    const userA = await prisma.user.create({ data: { email: `a2-${Date.now()}@test.local` } });
-    const userB = await prisma.user.create({ data: { email: `b2-${Date.now()}@test.local` } });
+    const userA = await prisma.user.create({ data: { email: `a2-${Date.now()}@test.local`, name: "Test" } });
+    const userB = await prisma.user.create({ data: { email: `b2-${Date.now()}@test.local`, name: "Test" } });
 
     const orgA = await prisma.organization.create({
       data: { name: "Org A2", memberships: { create: { userId: userA.id, role: "OWNER" } } },
@@ -55,8 +55,8 @@ describe.runIf(runDbTests)("aislamiento RLS entre organizaciones", () => {
   });
 
   it("no se puede insertar una fila de otra organización desde el contexto activo", async () => {
-    const userA = await prisma.user.create({ data: { email: `a3-${Date.now()}@test.local` } });
-    const userB = await prisma.user.create({ data: { email: `b3-${Date.now()}@test.local` } });
+    const userA = await prisma.user.create({ data: { email: `a3-${Date.now()}@test.local`, name: "Test" } });
+    const userB = await prisma.user.create({ data: { email: `b3-${Date.now()}@test.local`, name: "Test" } });
 
     const orgA = await prisma.organization.create({
       data: { name: "Org A3", memberships: { create: { userId: userA.id, role: "OWNER" } } },

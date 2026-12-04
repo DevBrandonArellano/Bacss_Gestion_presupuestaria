@@ -4,6 +4,25 @@
 > `docs/PROGRESS.md` (estado actual, se sobrescribe), este archivo es un
 > historial — nunca se borra, solo se agregan entradas nuevas arriba.
 
+## 2026-12-04
+
+### Fase A — bucle de verificación local
+- Postgres efímero en Docker para tests, `npm run verify` (lint → tipos → BD →
+  tests → build) y guardrail que impide correr tests de BD fuera de localhost.
+- El bucle encontró un test dependiente de la fecha en `alerts-repository.test.ts`
+  (corregido).
+
+### Salida de Supabase: Postgres propio + Better Auth
+- BD: Postgres 17 en Docker (dev 54320, tests 54329) con
+  `scripts/db/bootstrap.ts` (migraciones + RLS + `app_user`).
+- Auth: Better Auth (migración `1_better_auth`), confirmación de email por
+  Resend, organización personal vía hook. Eliminado todo `@supabase/*`.
+- Deuda saldada: `postinstall` en clon limpio, SQL de migraciones sin ruido de
+  dotenv, RLS idempotente, permisos por defecto para `app_user`, seed con
+  usuario demo usable y restringido a localhost.
+- Verificado: `verify` verde (83/83) + flujo de auth por HTTP (13/13) y en
+  navegador (Playwright) por los formularios reales.
+
 ## 2026-08-24
 
 ### Sesión de QA en navegador — bloqueada de nuevo por la extensión de Chrome

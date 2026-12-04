@@ -1,27 +1,96 @@
 # Estado de avance
 
-> Última actualización: 2026-08-24. Este documento existe para retomar el trabajo
+> Última actualización: 2026-12-04. Este documento existe para retomar el trabajo
 > sin perder contexto entre sesiones. Actualízalo cada vez que se cierre una fase.
 > Para el detalle cronológico de qué se hizo cada día, ver `docs/CHANGELOG.md`.
+>
+> **Desde el 2026-12-04 el proyecto ya no usa Supabase** (ni BD ni Auth). Las
+> secciones de fechas anteriores que mencionan Supabase, sus variables o el
+> proyecto `nosbybetdmmkoyvlqomz` son historial: describen el estado de entonces.
 
 ## Cómo retomar el trabajo
 
 1. Lee `docs/ARCHITECTURE.md` si necesitas recordar una decisión de diseño,
    especialmente §K (RLS/roles de Postgres) antes de tocar `prisma/schema.prisma`
    o cualquier repositorio de `lib/data/repositories/`.
-2. Revisa la tabla de fases abajo para saber qué sigue.
-3. Corre `npm run test && npm run lint && npm run build` antes de seguir — si algo
-   falla, arreglarlo es prioridad sobre avanzar una fase nueva.
-4. La conectividad a Supabase quedó confirmada el 2026-08-21 (`RUN_DB_TESTS=true
-   npm run test` en verde). Lo que sigue pendiente son las pruebas de navegador
-   (bloqueadas la última vez porque la extensión de Chrome no estaba conectada) y
-   el deploy en Vercel (bloqueado por variables de entorno) — ver "Qué falta
-   probar" y "Bloqueadores activos" abajo.
-5. **Antes de correr más tests de integración**: `lib/data/__tests__/*.test.ts`
-   (salvo `alerts-repository.test.ts`) crean usuarios/organizaciones reales
-   contra Supabase y **no los borran** — el proyecto ya acumuló ~70
-   organizaciones de pruebas. No es bloqueante, pero conviene decidir con el
-   usuario si se limpia antes de que crezca más (ver "Bloqueadores activos").
+2. Revisa la tabla de fases abajo para saber qué sigue. La plataforma (gateway,
+   colas, observabilidad, Terraform, GitLab CI) se coordina en `docs/platform/`
+   (`PLAN.md`, `HANDOFF.md`) y `docs/adr/`.
+3. Levanta el entorno: `npm run db:up && npm run db:setup` (ver README).
+4. Corre **`npm run verify`** antes de seguir — si algo falla, arreglarlo es
+   prioridad sobre avanzar.
+
+## Salida de Supabase: Postgres propio + Better Auth — 2026-12-04
+
+Decisión del humano: sin deuda técnica y sin dependencia externa de identidad.
+La capa de datos ya era Postgres estándar (Prisma + `@prisma/adapter-pg`, cero
+llamadas a `supabase.from()`); Supabase solo se usaba para Auth, en 6 puntos.
+
+- **Base de datos**: Postgres 17 en Docker — `docker-compose.yml` (desarrollo,
+  puerto 54320, volumen persistente) y `docker-compose.test.yml` (tests, 54329,
+  en memoria). `scripts/db/bootstrap.ts` reemplaza a `scripts/test-db/reset.ts`:
+  `prisma migrate deploy` (con historial, como en producción) + RLS + rol
+  `app_user` (usuario y contraseña tomados de `DATABASE_URL`, sin valores fijos
+  en código). Se niega a correr contra una base que no sea `localhost`.
+- **Auth**: Better Auth 1.7.29 (`lib/data/auth/auth.ts`). Migración
+  `1_better_auth`: `users` + `emailVerified`/`image` (`name` obligatorio),
+  tablas `sessions`, `auth_accounts` (credenciales; ≠ `Account` financiero) y
+  `verifications`. Confirmación de email obligatoria (Resend; sin
+  `RESEND_API_KEY` el enlace va a la consola en desarrollo y el registro falla
+  en producción). La organización personal la crea el hook `user.create.after`;
+  `signIn` la re-asegura como red de seguridad. `proxy.ts` valida la sesión
+  firmada (no solo que exista la cookie). Eliminados `@supabase/*`,
+  `lib/data/supabase/`, `app/auth/callback/` y las variables `*SUPABASE*`.
+- **Deuda saldada**: `postinstall` ya funciona en un clon limpio
+  (`prisma.config.ts` no exige `DIRECT_URL` para `prisma generate`); dotenv ya no
+  ensucia el SQL de `db:migrate`; `rls-policies.sql` es idempotente; `app_user`
+  hereda permisos de tablas futuras (`alter default privileges`); el seed crea
+  un usuario demo con contraseña (antes no podía entrar nadie) y se niega a
+  correr fuera de `localhost`; los tests de integración ya no ensucian ninguna
+  base compartida (la de tests se recrea en cada `verify`).
+- **Verificación**: `npm run verify` exit 0 (83/83 tests, build limpio). Flujo
+  de auth contra el servidor real: 13/13 casos por HTTP (sin sesión → login,
+  cookie falsificada → login, clave mala → 401, registro, login sin confirmar
+  → 403, enlace de confirmación → sesión, logout) **y** en navegador con
+  Playwright por los formularios reales (Server Actions): registro, aviso de
+  email sin confirmar, enlace → dashboard, logout, login demo. Consola del
+  navegador sin errores.
+
+**Ya no aplica** (era específico de Supabase): purgar las ~70 organizaciones de
+prueba, las variables de Vercel `*SUPABASE*`, el pooler de Supabase (6543),
+la decisión de backups "plan Pro de Supabase vs. `pg_dump`".
+
+**Pendiente** (no es deuda de este cambio, es trabajo siguiente):
+- Destino de producción: hoy el deploy de Vercel apuntaba a Supabase y **dejará
+  de funcionar** con este código hasta que exista un Postgres de producción
+  (lo define ADR-0001 de `docs/adr/`). No se hizo push.
+- Dar de baja el proyecto de Supabase (acción del humano en su consola).
+- `verify` en GitLab CI con un servicio Postgres (agente A6 / H5).
+- Pruebas E2E automatizadas con Playwright (Fase B) — hoy la prueba en
+  navegador fue manual, guiada por un agente.
+
+## Fase A (metodología agéntica): bucle de verificación local — 2026-12-04
+
+Primer paso del cambio a desarrollo agéntico (bucles de retroalimentación →
+future map + E2E → evals/guardrails). Hecho:
+
+- **Postgres efímero en Docker** (`docker-compose.test.yml`, `postgres:17-alpine`,
+  puerto 54329, datos en `tmpfs`) con migraciones + `prisma/rls-policies.sql` +
+  rol `app_user` sin `BYPASSRLS`. (El script original, `scripts/test-db/reset.ts`,
+  se reemplazó ese mismo día por `scripts/db/bootstrap.ts`, ver arriba.)
+- **Los tests de integración solo corren contra localhost**: con
+  `RUN_DB_TESTS=true`, `vitest.config.mts` carga `.env.test` (con `override`) y
+  aborta si `DATABASE_URL`/`DIRECT_URL` no apuntan a localhost.
+- **Scripts**: `db:test:up`, `db:test:reset`, `db:test:down`, `test:db`,
+  `typecheck` (`next typegen && tsc --noEmit`) y **`verify`** = lint →
+  typecheck → BD efímera → tests (incluye integración y RLS) → build.
+  `npm run verify` es el bucle que todo agente debe pasar antes de declarar
+  algo terminado.
+- **Primer hallazgo del bucle**: la aserción de `notifications` en
+  `alerts-repository.test.ts` (agregada el 2026-08-25, nunca corrida contra BD)
+  fallaba según el día del mes — al inicio del período, gastar el 100% dispara
+  también PROJECTION/VELOCITY. Era el test, no el código: ahora usa
+  `arrayContaining`.
 
 ## Motores de alertas y recomendaciones — ahora conectados a UI
 
@@ -77,7 +146,7 @@ monto contra el *disponible real* de la donante (asignado − gastado en el
 período del presupuesto vigente, vía `tx.expense.aggregate`), no solo contra
 lo asignado — ver `docs/CHANGELOG.md`.
 
-## Bloqueadores activos
+## Bloqueadores al 2026-08-25 (historial: eran de Supabase/Vercel, ver "Salida de Supabase" arriba)
 
 - **Vercel todavía no tiene las variables de entorno actualizadas.** Local ya
   corre contra Supabase real (proyecto `nosbybetdmmkoyvlqomz`) con migraciones

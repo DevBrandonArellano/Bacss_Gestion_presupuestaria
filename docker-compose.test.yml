@@ -1,0 +1,21 @@
+# Postgres efímero SOLO para tests de integración y RLS (nunca toca la base de desarrollo).
+#   npm run db:test:up     -> levanta el contenedor
+#   npm run db:test:reset  -> recrea esquema + RLS + rol app_user desde cero (scripts/db/bootstrap.ts)
+#   npm run db:test:down   -> destruye contenedor y datos
+services:
+  postgres-test:
+    image: postgres:17-alpine
+    container_name: gestion-presupuestaria-test-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gestion_test
+    ports:
+      - "54329:5432"
+    tmpfs:
+      - /var/lib/postgresql/data   # en memoria: rápido y sin residuos entre ejecuciones
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestion_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
