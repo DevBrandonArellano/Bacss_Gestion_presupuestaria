@@ -5,7 +5,8 @@ resources:
   - secret.yaml
   - postgres.yaml
   - migrate-job.yaml
-  - app.yaml
+  - rollout-canary.yaml
+  - rollout-bluegreen.yaml
 images:
   - name: gestion-presupuestaria
-    newTag: "1.0.0"
+    newTag: "v1"
