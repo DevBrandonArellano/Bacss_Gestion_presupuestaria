@@ -11,6 +11,7 @@ import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context"
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
 import { computeBudgetAlerts, computeBudgetRecommendations } from "@/lib/data/repositories/insights-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { displayPercent } from "@/lib/core/percent";
 
 function formatMoney(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -55,16 +56,16 @@ export default async function DashboardPage() {
             <StatCard label="Ingresos" value={formatMoney(summary.totalIncome)} />
             <StatCard label="Gastos" value={formatMoney(summary.totalSpent)} />
             <StatCard label="Disponible" value={formatMoney(summary.totalAvailable)} />
-            <StatCard label="Presupuesto utilizado" value={`${Math.round(summary.percentBudgetUsed)}%`} />
+            <StatCard label="Presupuesto utilizado" value={`${displayPercent(summary.percentBudgetUsed)}%`} />
             <StatCard
               label="Categoría en mayor riesgo"
               value={summary.riskiestCategory?.categoryName ?? "—"}
-              hint={summary.riskiestCategory ? `${Math.round(summary.riskiestCategory.percentUsed)}% utilizado` : undefined}
+              hint={summary.riskiestCategory ? `${displayPercent(summary.riskiestCategory.percentUsed)}% utilizado` : undefined}
             />
             <StatCard
               label="Mayor ahorro"
               value={summary.mostSavedCategory?.categoryName ?? "—"}
-              hint={summary.mostSavedCategory ? `${Math.round(summary.mostSavedCategory.percentUsed)}% utilizado` : undefined}
+              hint={summary.mostSavedCategory ? `${displayPercent(summary.mostSavedCategory.percentUsed)}% utilizado` : undefined}
             />
           </div>
 

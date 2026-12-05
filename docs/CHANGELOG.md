@@ -23,6 +23,18 @@
 - Verificado: `verify` verde (83/83) + flujo de auth por HTTP (13/13) y en
   navegador (Playwright) por los formularios reales.
 
+### Fase B (aporte de esta sesión) y correcciones de dominio
+- La Fase B (E2E + future map) es del agente A8 (HANDOFF H10). Esta sesión
+  agregó `npm run db:seed:alertas` e hizo QA en navegador de alertas y
+  redistribución (pendiente desde agosto).
+- La QA destapó que el monto de redistribución sugerido no sacaba a la
+  categoría de riesgo (ignoraba que mover dinero sube lo asignado) y podía
+  vaciar a la donante. Corregido con TDD (tests en rojo contra el código viejo).
+- Porcentajes mostrados truncados (`displayPercent`): 84.99% ya no aparece como
+  "85%". Key estable en el botón de redistribución. Nombres de proyecto propios
+  en los docker-compose (evita borrar la base de dev con `--remove-orphans`).
+- `verify` verde: 90/90.
+
 ## 2026-08-24
 
 ### Sesión de QA en navegador — bloqueada de nuevo por la extensión de Chrome

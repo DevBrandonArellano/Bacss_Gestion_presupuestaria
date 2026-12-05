@@ -89,6 +89,7 @@ a correr contra una base remota.
 | `npm run db:migrate` | Imprime el SQL del diff entre la base (`DIRECT_URL`) y `schema.prisma` |
 | `npm run db:deploy` | Aplica migraciones pendientes (`prisma migrate deploy`) |
 | `npm run db:seed` | Datos demo (solo en bases locales) |
+| `npm run db:seed:alertas` | Datos demo + escenario determinista: Alimentación en riesgo (90%) y Transporte con margen → alertas y redistribución sugerida (re-ejecutable) |
 | `npm run db:studio` | Prisma Studio |
 
 ## Estructura

@@ -4,6 +4,11 @@
 #   npm run db:reset   -> borra todo, re-aplica y carga el seed
 #   npm run db:down    -> detiene el contenedor (los datos quedan en el volumen)
 # Los tests usan OTRA base, efímera: docker-compose.test.yml.
+# Nombre de proyecto propio: sin él, Compose usa el nombre de la carpeta y los
+# dos archivos (dev y test) comparten proyecto — cada uno ve al otro como
+# "huérfano" y un `--remove-orphans` borraría la base del otro.
+name: gestion-presupuestaria-dev
+
 services:
   postgres:
     image: postgres:17-alpine

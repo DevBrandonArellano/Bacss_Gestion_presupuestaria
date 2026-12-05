@@ -21,6 +21,79 @@ const DEMO_EMAIL = "demo@gestion-presupuestaria.local";
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "demo-password";
 if (DEMO_PASSWORD.length < 8) throw new Error("SEED_DEMO_PASSWORD debe tener al menos 8 caracteres.");
 
+// `npm run db:seed:alertas` (= `prisma db seed -- --scenario=alertas`)
+const SCENARIO = process.argv.find((arg) => arg.startsWith("--scenario="))?.split("=")[1];
+
+/**
+ * Escenario "alertas" (determinista, para E2E y QA manual): presupuesto del
+ * mes en curso (UTC) con
+ *   - Alimentación: $100 asignados, $90 gastados → 90% → RISK (umbral 85%)
+ *   - Transporte:   $200 asignados, $20 gastados → 10% → NORMAL, $180 libres
+ * Con DEFAULT_THRESHOLDS y detectReallocationOpportunities esto produce una
+ * alerta THRESHOLD/RISK en Alimentación y una recomendación
+ * REALLOCATION_OPPORTUNITY de $5.89 desde Transporte: el mínimo que deja a
+ * Alimentación por debajo del 85% (90 / (100 + X) < 0.85).
+ *
+ * Idempotente: re-ejecutarlo restablece montos y fechas, incluso si antes se
+ * aplicó la redistribución. Borra las alertas y redistribuciones del
+ * presupuesto del escenario para que cada corrida arranque igual.
+ */
+async function seedAlertScenario(organizationId: string, userId: string) {
+  const now = new Date();
+  const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const endDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
+  const budgetId = `${organizationId}-escenario-alertas`;
+  const accountId = `${organizationId}-efectivo`;
+  const lines = [
+    { name: "Alimentación", assigned: 100, spent: 90 },
+    { name: "Transporte", assigned: 200, spent: 20 },
+  ];
+
+  await prisma.budgetReallocation.deleteMany({ where: { organizationId, to: { budgetId } } });
+  await prisma.notification.deleteMany({ where: { budgetAlert: { budgetId } } });
+  await prisma.budgetAlert.deleteMany({ where: { budgetId } });
+
+  await prisma.budget.upsert({
+    where: { id: budgetId },
+    update: { startDate, endDate, totalAmount: 300 },
+    create: {
+      id: budgetId,
+      organizationId,
+      name: "Escenario de alertas",
+      periodType: "MONTHLY",
+      startDate,
+      endDate,
+      totalAmount: 300,
+    },
+  });
+
+  for (const line of lines) {
+    const categoryId = `${organizationId}-${line.name}`;
+    await prisma.budget2CategoryAllocation.upsert({
+      where: { budgetId_categoryId: { budgetId, categoryId } },
+      update: { amount: line.assigned },
+      create: { budgetId, categoryId, amount: line.assigned, allocationType: "FIXED" },
+    });
+    const expenseId = `${organizationId}-escenario-gasto-${line.name}`;
+    await prisma.expense.upsert({
+      where: { id: expenseId },
+      update: { amount: line.spent, date: now },
+      create: {
+        id: expenseId,
+        organizationId,
+        accountId,
+        categoryId,
+        amount: line.spent,
+        date: now,
+        description: `Gasto del escenario (${line.name})`,
+        createdById: userId,
+      },
+    });
+  }
+
+  console.log("Escenario 'alertas': Alimentación 90/100 (RISK) · Transporte 20/200 (NORMAL) → redistribución sugerida $5.89.");
+}
+
 async function main() {
   const user = await prisma.user.upsert({
     where: { email: DEMO_EMAIL },
@@ -87,6 +160,12 @@ async function main() {
       type: "CASH",
     },
   });
+
+  if (SCENARIO === "alertas") {
+    await seedAlertScenario(organization.id, user.id);
+  } else if (SCENARIO) {
+    throw new Error(`Escenario desconocido: "${SCENARIO}". Disponibles: alertas.`);
+  }
 
   console.log(`Seed OK: organización "${organization.name}" (${organization.id})`);
   console.log(`Usuario demo: ${DEMO_EMAIL} / ${process.env.SEED_DEMO_PASSWORD ? "(valor de SEED_DEMO_PASSWORD)" : DEMO_PASSWORD}`);

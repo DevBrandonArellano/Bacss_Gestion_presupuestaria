@@ -20,6 +20,50 @@
 4. Corre **`npm run verify`** antes de seguir — si algo falla, arreglarlo es
    prioridad sobre avanzar.
 
+## Fase B (E2E + future map) — 2026-12-04
+
+**Dueño: agente A8 de la sesión de plataforma** (decisión humana, ver
+`docs/platform/HANDOFF.md` H10), sobre su diseño de `e2e/` (paquete npm propio,
+Postgres efímero en el puerto 54332). Esta sesión no escribe en `e2e/`.
+
+Aporte de esta sesión:
+- **Escenario determinista** `npm run db:seed:alertas` (`prisma/seed.ts`):
+  presupuesto del mes en curso con Alimentación 90/100 (RISK) y Transporte
+  20/200 (NORMAL). Re-ejecutable: restablece montos, fechas, alertas y
+  redistribuciones.
+- **QA en navegador real (Playwright, manual guiado por agente)** — cierra
+  pendientes de agosto: el dashboard muestra las 3 alertas (umbral, proyección,
+  ritmo) y la recomendación "hasta $5.00 desde Transporte hacia Alimentación";
+  "Aplicar redistribución" pide confirmación; **Cancelar no mueve nada**
+  (verificado en BD); **Confirmar** mueve $5 (105/195), crea
+  `BudgetReallocation` y `AuditLog` `BUDGET_REALLOCATION_APPLIED`, y el
+  dashboard se actualiza.
+
+**Hallazgo corregido el mismo día** (decisión humana: sin deuda técnica):
+- El monto sugerido por `detectReallocationOpportunities` era
+  `gastado − 85% × asignado`, que ignora que mover dinero también sube lo
+  asignado: tras aplicar $5, Alimentación quedaba en 86% (aún RISK) y aparecía
+  otra sugerencia de $0.75. Ahora es el mínimo que de verdad saca de riesgo
+  (`gastado / (asignado + X) < 85%` → $5.89), con tope en lo que la donante
+  puede ceder sin entrar ella en riesgo (antes podía vaciarla hasta 100%).
+- TDD: tests con los valores correctos ($29.42, $5.89, tope de donante $29.41,
+  umbral personalizado $12.51) — verificados en rojo contra el código viejo
+  (5 fallan) y en verde con el nuevo. El test viejo fijaba el valor erróneo ($25).
+- UI: la key del botón ahora deriva de la sugerencia, así que una sugerencia
+  nueva no hereda "Redistribución aplicada." de la anterior.
+- **Porcentajes mostrados truncados, no redondeados** (`lib/core/percent.ts`,
+  `displayPercent`): con 84.99% (ATTENTION) la UI decía "85%", el umbral de
+  riesgo. Ahora lo mostrado nunca cruza un umbral que el estado real no cruzó.
+  Aplicado en los 12 puntos que mostraban porcentajes (mensajes de alertas y
+  recomendaciones, tarjetas del dashboard). Los estados se siguen calculando con
+  el valor exacto.
+- **Docker**: `docker-compose.yml` y `docker-compose.test.yml` compartían nombre
+  de proyecto (el de la carpeta); un `--remove-orphans` desde tests habría
+  borrado la base de desarrollo. Ahora cada uno tiene `name:` propio.
+- Resultado: `npm run verify` exit 0 — 90/90 tests. Verificado en la app real:
+  sugerencia de $5.89, al aplicarla Alimentación sale de riesgo, sin sugerencia
+  encadenada, porcentajes en 84%, consola y log del servidor sin errores.
+
 ## Salida de Supabase: Postgres propio + Better Auth — 2026-12-04
 
 Decisión del humano: sin deuda técnica y sin dependencia externa de identidad.

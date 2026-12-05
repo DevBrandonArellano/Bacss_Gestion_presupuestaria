@@ -180,6 +180,19 @@ categorías donantes y sugiere un monto acotado). Cada recomendación explica
 `whatDetected` / `why` / `suggestion`. Guardrail: nunca sugiere mover dinero
 automáticamente ni recomienda productos financieros — solo "podrías revisar...".
 
+**Monto de la redistribución** (corregido el 2026-12-04): el mínimo X que deja
+a la categoría en riesgo por debajo del umbral, `gastado / (asignado + X) <
+risk%` — no `gastado − risk% × asignado`, que ignora que mover dinero también
+sube lo asignado y dejaba la categoría todavía en RISK. Tope: lo que la
+donante puede ceder sin entrar ella misma en riesgo, `gastado / (asignado − X)
+< risk%`; se elige la donante NORMAL con más capacidad. Si el tope no alcanza,
+la sugerencia es parcial (mejora, pero no resuelve del todo).
+
+**Porcentajes en pantalla**: siempre con `displayPercent` (`lib/core/percent.ts`),
+que trunca — 84.99% se muestra "84%" — para que el número visible no cruce un
+umbral que el estado no cruzó. Los estados (`resolveBudgetStatus`) usan el valor
+exacto. No usar `Math.round` para mostrar porcentajes.
+
 **Conectado a UI, con acción real**: `computeBudgetRecommendations()`
 (`insights-repository.ts`) lo invoca igual que el motor de alertas.
 `components/dashboard/recommendations-panel.tsx` lo muestra; cuando la

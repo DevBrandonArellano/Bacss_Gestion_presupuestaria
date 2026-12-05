@@ -98,7 +98,8 @@ describe("computeBudgetRecommendations", () => {
     expect(reallocation?.reallocation).toEqual({
       fromAllocationId: "alloc-entretenimiento",
       toAllocationId: "alloc-alimentacion",
-      amountCents: 2500,
+      // Mínimo que deja a Alimentación bajo el 85%: 450 / (500 + X) < 0.85 ⇒ $29.42.
+      amountCents: 2942,
     });
   });
 });

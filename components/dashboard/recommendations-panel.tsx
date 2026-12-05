@@ -29,6 +29,10 @@ export function RecommendationsPanel({ recommendations }: { recommendations: Rec
               {rec.reallocation ? (
                 <div className="mt-2">
                   <ApplyReallocationButton
+                    // Key derivada de la sugerencia: si tras aplicar aparece otra
+                    // (otro monto u otras categorías), el botón se monta de nuevo
+                    // en vez de heredar "Redistribución aplicada." de la anterior.
+                    key={`${rec.reallocation.fromAllocationId}-${rec.reallocation.toAllocationId}-${rec.reallocation.amountCents}`}
                     fromAllocationId={rec.reallocation.fromAllocationId}
                     toAllocationId={rec.reallocation.toAllocationId}
                     amountCents={rec.reallocation.amountCents}

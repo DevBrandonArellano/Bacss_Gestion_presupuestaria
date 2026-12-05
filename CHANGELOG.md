@@ -36,6 +36,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   se repite si la situación no cambió).
 
 ### Fixed
+- **Redistribución sugerida que sí resuelve el riesgo**: el monto que propone
+  el sistema ahora es el necesario para que la categoría salga de riesgo en un
+  solo paso (antes, tras aplicarlo, la categoría seguía en riesgo y aparecía
+  una nueva sugerencia). Además, nunca propone quitarle tanto a la categoría
+  donante que ella misma quede en riesgo.
+- **Porcentajes coherentes con el estado**: una categoría al 84.99% ya no se
+  muestra como "85%" (el umbral de riesgo) cuando en realidad no está en
+  riesgo.
 - Los tests de integración que verifican el proyecto contra la base de datos
   real (Supabase) ahora se ejecutan correctamente al correr la suite
   completa — antes fallaban por un problema de configuración y nunca llegaban

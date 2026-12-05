@@ -2,6 +2,11 @@
 #   npm run db:test:up     -> levanta el contenedor
 #   npm run db:test:reset  -> recrea esquema + RLS + rol app_user desde cero (scripts/db/bootstrap.ts)
 #   npm run db:test:down   -> destruye contenedor y datos
+# Nombre de proyecto propio: sin él, Compose usa el nombre de la carpeta y los
+# dos archivos (dev y test) comparten proyecto — cada uno ve al otro como
+# "huérfano" y un `--remove-orphans` borraría la base del otro.
+name: gestion-presupuestaria-test
+
 services:
   postgres-test:
     image: postgres:17-alpine
