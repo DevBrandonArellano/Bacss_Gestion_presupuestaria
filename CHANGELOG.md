@@ -18,6 +18,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Escenarios "qué pasa si"**: recorta o amplía el presupuesto de una
+  categoría, suma un gasto extra o un ingreso nuevo y mira al instante cómo
+  quedan los estados, la proyección al cierre y las alertas, sin tocar tus
+  datos. Guarda el escenario y compáralo después con cómo va el presupuesto hoy.
 - **Importar extractos bancarios (CSV)**: sube el archivo de tu banco, revisa
   la vista previa (fechas dd/mm/aaaa o ISO, montos con coma o punto) y confirma.
   Los movimientos ya registrados se marcan como duplicados y no se vuelven a

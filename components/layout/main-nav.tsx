@@ -6,6 +6,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   FileUp,
+  FlaskConical,
   LayoutDashboard,
   PiggyBank,
   Repeat,
@@ -25,6 +26,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/cuentas", label: "Cuentas", icon: Wallet },
   { href: "/recurrentes", label: "Recurrentes", icon: Repeat },
   { href: "/importar", label: "Importar", icon: FileUp },
+  { href: "/escenarios", label: "Escenarios", icon: FlaskConical },
   { href: "/metas", label: "Metas", icon: Target },
 ];
 

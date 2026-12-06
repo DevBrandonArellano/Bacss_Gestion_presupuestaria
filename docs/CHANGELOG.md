@@ -71,6 +71,17 @@
   servidor coercía "" a la columna 0. Ahora se envía con `startTransition` y el
   servidor rechaza columnas vacías o repetidas.
 - Evidencia: 27 tests del núcleo, 5 de BD, E2E `import.spec.ts`; suite 22/22.
+- F7: escenarios sin migración (el modelo `Scenario` ya existía con RLS).
+  `lib/core/scenarios/simulate.ts` es puro y reutiliza `computeCategoryStatus`,
+  `projectClosingSpend` y `evaluateCategoryAlerts`: con ajuste 0 coincide con el
+  motor de presupuesto (test). El gasto extra entra como comprometido (no se
+  extrapola). Corre en el navegador para la vista en vivo y en el servidor al
+  guardar; el JSON guardado se relee con Zod. `scenarioRepository` guarda
+  base/ajustes/resultado, descarta categorías ajenas al presupuesto y audita
+  `SCENARIO_CREATED`/`SCENARIO_DELETED`. Rutas `/escenarios` y `/escenarios/[id]`
+  (al guardarlo frente a los datos de hoy).
+- Evidencia: 4 tests del motor, 3 de BD (incluye aislamiento), E2E
+  `scenarios.spec.ts`; suite 23/23.
 
 ## 2026-12-04
 

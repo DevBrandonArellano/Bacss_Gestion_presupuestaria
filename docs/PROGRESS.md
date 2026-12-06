@@ -37,8 +37,9 @@ commit `feat(fN)`.
 | F4 · Metas financieras | ✅ Hecho | Migración `3_goal_contributions` (RLS por organización). Motor `lib/core/goals/goal-progress.ts` (12 tests: cumplida, sin fecha, atrasada, vencida, el mismo día, recién creada, monto inicial fuera del ritmo). `goalRepository` auditado (`GOAL_*`), retiros sin saldo negativo; 5 tests de BD. Rutas `/metas`, `/metas/[id]`, widget en el dashboard, entrada "Metas" en la navegación. E2E `goals.spec.ts`; suite 20/20. |
 | F5 · Movimientos recurrentes | ✅ Hecho | Migración `4_recurring_occurrences`. Motor `lib/core/recurring/schedule.ts` (7 tests: semanal, fin de mes, bisiesto, trimestral, anual, atrasos limitados). `recurringRepository` (crear con plantilla validada por Zod, pausar/reanudar/borrar auditados, `runDue` idempotente, confirmar con monto ajustable, omitir); 6 tests de BD. Cron `/api/cron/recurring` (diario, `vercel.json`) y helper `isAuthorizedCronRequest`. Ruta `/recurrentes`; crear una regla genera en el acto lo ya vencido. E2E `recurring.spec.ts`; suite 21/21. |
 | F6 · Importación CSV | ✅ Hecho | Sin migración. Núcleo `lib/core/import/` (csv, values, preview, limits; 27 tests). `importRepository` (vista previa y commit todo-o-nada, revalidado en servidor) y `categoryRuleRepository` auditados; 5 tests de BD. Ruta `/importar` (asistente + reglas). E2E `import.spec.ts`; suite 22/22. |
-| F7 · Escenarios | ⬜ Siguiente | Motor de escenarios sobre `budget-engine`. |
-| F8–F12 | ⬜ Pendiente | reportes, modo empresa, auditoría, seguridad, cierre. |
+| F7 · Escenarios | ✅ Hecho | Sin migración. Motor puro `lib/core/scenarios/` (4 tests; ajuste 0 = `budget-engine`). `scenarioRepository` auditado (3 tests de BD). Rutas `/escenarios` (constructor en vivo) y `/escenarios/[id]` (guardado vs. hoy). E2E `scenarios.spec.ts`; suite 23/23. |
+| F8 · Reportes | ⬜ Siguiente | Agregador, CSV y vista imprimible. |
+| F9–F12 | ⬜ Pendiente | Modo empresa, auditoría, seguridad, cierre. |
 
 Reglas de F1 que conviene recordar:
 - Un presupuesto con redistribuciones aplicadas no se puede borrar (es historial auditado).

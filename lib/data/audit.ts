@@ -36,6 +36,8 @@ export const AUDIT_ACTIONS = [
   "CATEGORY_RULE_CREATED",
   "CATEGORY_RULE_DELETED",
   "IMPORT_COMPLETED",
+  "SCENARIO_CREATED",
+  "SCENARIO_DELETED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
