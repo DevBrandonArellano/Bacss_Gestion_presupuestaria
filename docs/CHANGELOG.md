@@ -82,6 +82,19 @@
   (al guardarlo frente a los datos de hoy).
 - Evidencia: 4 tests del motor, 3 de BD (incluye aislamiento), E2E
   `scenarios.spec.ts`; suite 23/23.
+- F8: reportes sin dependencias nuevas. `lib/core/reports/` (agregador puro:
+  totales, por categoría con % de su tipo, meses vacíos incluidos; CSV RFC 4180
+  con neutralización de fórmulas). `reportRepository.build` filtra por cuenta y
+  categoría (incluye subcategorías) bajo RLS; tope 20 000 movimientos. Filtros
+  compartidos página/exportación (`parseReportFilters`: corrige y avisa fechas
+  inválidas, rango invertido o > 5 años). Route handler `/reportes/export`
+  autenticado (BOM UTF-8, `no-store`). Impresión: `print:hidden` en el shell y
+  CSS `@media print` sin sombras.
+- Bug encontrado en el navegador: el rango terminaba a las 00:00 del último día
+  y dejaba fuera movimientos guardados con hora ese día (los del seed). Ahora
+  es `< hasta + 1 día`, con test de regresión.
+- Evidencia: 7 tests del núcleo, 3 de filtros, 3 de BD (con aislamiento), E2E
+  `reports.spec.ts` (descarga y valida el CSV; emula `print`); suite 24/24.
 
 ## 2026-12-04
 

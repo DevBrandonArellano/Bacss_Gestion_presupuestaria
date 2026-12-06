@@ -39,7 +39,7 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      <aside className="z-10 flex flex-col gap-4 pt-4 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-8 lg:px-5 lg:py-7">
+      <aside className="z-10 flex flex-col gap-4 pt-4 print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-8 lg:px-5 lg:py-7">
         <div className="flex items-center justify-between px-4 lg:px-1">
           <Brand />
           <div className="lg:hidden">
@@ -53,7 +53,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-end gap-3 px-4 pt-2 sm:px-8 lg:pt-7">
+        <header className="flex items-center justify-end gap-3 px-4 pt-2 sm:px-8 lg:pt-7 print:hidden">
           <NotificationBell unreadCount={unreadCount} />
           <div className="flex min-w-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 neu-raised-sm">
             <span

@@ -223,3 +223,23 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Impresión (reportes → "Guardar como PDF"): papel blanco, sin sombras
+ * neumórficas (en papel se ven sucias) y bordes finos para separar bloques.
+ */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .neu-raised,
+  .neu-raised-sm,
+  .neu-raised-xs,
+  .neu-inset,
+  .neu-inset-sm {
+    box-shadow: none !important;
+    border: 1px solid #ddd;
+  }
+}

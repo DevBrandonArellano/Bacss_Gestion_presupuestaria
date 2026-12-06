@@ -38,8 +38,9 @@ commit `feat(fN)`.
 | F5 · Movimientos recurrentes | ✅ Hecho | Migración `4_recurring_occurrences`. Motor `lib/core/recurring/schedule.ts` (7 tests: semanal, fin de mes, bisiesto, trimestral, anual, atrasos limitados). `recurringRepository` (crear con plantilla validada por Zod, pausar/reanudar/borrar auditados, `runDue` idempotente, confirmar con monto ajustable, omitir); 6 tests de BD. Cron `/api/cron/recurring` (diario, `vercel.json`) y helper `isAuthorizedCronRequest`. Ruta `/recurrentes`; crear una regla genera en el acto lo ya vencido. E2E `recurring.spec.ts`; suite 21/21. |
 | F6 · Importación CSV | ✅ Hecho | Sin migración. Núcleo `lib/core/import/` (csv, values, preview, limits; 27 tests). `importRepository` (vista previa y commit todo-o-nada, revalidado en servidor) y `categoryRuleRepository` auditados; 5 tests de BD. Ruta `/importar` (asistente + reglas). E2E `import.spec.ts`; suite 22/22. |
 | F7 · Escenarios | ✅ Hecho | Sin migración. Motor puro `lib/core/scenarios/` (4 tests; ajuste 0 = `budget-engine`). `scenarioRepository` auditado (3 tests de BD). Rutas `/escenarios` (constructor en vivo) y `/escenarios/[id]` (guardado vs. hoy). E2E `scenarios.spec.ts`; suite 23/23. |
-| F8 · Reportes | ⬜ Siguiente | Agregador, CSV y vista imprimible. |
-| F9–F12 | ⬜ Pendiente | Modo empresa, auditoría, seguridad, cierre. |
+| F8 · Reportes | ✅ Hecho | Sin migración. Núcleo `lib/core/reports/` (agregador + CSV seguro; 7 tests), filtros compartidos (3 tests), `reportRepository` (3 tests de BD). Rutas `/reportes` y `/reportes/export` (CSV), vista imprimible. E2E `reports.spec.ts`; suite 24/24. |
+| F9 · Modo empresa | ⬜ Siguiente | Organizaciones, invitaciones y matriz de permisos. |
+| F10–F12 | ⬜ Pendiente | auditoría, seguridad, cierre. |
 
 Reglas de F1 que conviene recordar:
 - Un presupuesto con redistribuciones aplicadas no se puede borrar (es historial auditado).

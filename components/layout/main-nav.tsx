@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
+  FileBarChart,
   FileUp,
   FlaskConical,
   LayoutDashboard,
@@ -27,6 +28,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/recurrentes", label: "Recurrentes", icon: Repeat },
   { href: "/importar", label: "Importar", icon: FileUp },
   { href: "/escenarios", label: "Escenarios", icon: FlaskConical },
+  { href: "/reportes", label: "Reportes", icon: FileBarChart },
   { href: "/metas", label: "Metas", icon: Target },
 ];
 

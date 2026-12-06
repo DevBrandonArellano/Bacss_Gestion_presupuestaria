@@ -18,6 +18,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Reportes**: elige un período y, si quieres, una cuenta o categoría, y ve
+  ingresos, gastos y neto, el reparto por categoría y la evolución mes a mes.
+  Descarga los movimientos en CSV (se abre bien en Excel) o imprime el reporte
+  / guárdalo como PDF desde el navegador, sin menús en la hoja.
 - **Escenarios "qué pasa si"**: recorta o amplía el presupuesto de una
   categoría, suma un gasto extra o un ingreso nuevo y mira al instante cómo
   quedan los estados, la proyección al cierre y las alertas, sin tocar tus
