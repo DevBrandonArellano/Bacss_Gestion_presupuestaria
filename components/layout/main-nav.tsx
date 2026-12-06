@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
+  FileUp,
   LayoutDashboard,
   PiggyBank,
   Repeat,
@@ -23,6 +24,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/ingresos", label: "Ingresos", icon: ArrowDownCircle },
   { href: "/cuentas", label: "Cuentas", icon: Wallet },
   { href: "/recurrentes", label: "Recurrentes", icon: Repeat },
+  { href: "/importar", label: "Importar", icon: FileUp },
   { href: "/metas", label: "Metas", icon: Target },
 ];
 

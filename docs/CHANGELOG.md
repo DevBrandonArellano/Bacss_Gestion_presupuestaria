@@ -59,6 +59,18 @@
 - Evidencia: 7 tests del motor, 6 de BD (idempotencia, corrida concurrente,
   pendientes, aislamiento), 2 del helper de cron, E2E `recurring.spec.ts`;
   suite 21/21.
+- F6: importación CSV sin dependencias nuevas ni migración. `lib/core/import/`:
+  parser RFC 4180 con detección de separador, montos en formatos locales,
+  fechas que rechazan días imposibles, vista previa con huella de duplicados
+  (contra la base y dentro del archivo) y reglas por subcadena normalizada (no
+  regex: sin riesgo de ReDoS). `importRepository.commit` rehace la vista previa
+  en el servidor y corre todo-o-nada; una subcategoría se guarda bajo su padre.
+  Límite 500 KB / 2000 filas (el cuerpo de una Server Action es 1 MB).
+- Bug encontrado en el navegador: React 19 reinicia el formulario tras una
+  `action`; la vista previa devolvía las columnas a "Elegir…" en el DOM y el
+  servidor coercía "" a la columna 0. Ahora se envía con `startTransition` y el
+  servidor rechaza columnas vacías o repetidas.
+- Evidencia: 27 tests del núcleo, 5 de BD, E2E `import.spec.ts`; suite 22/22.
 
 ## 2026-12-04
 

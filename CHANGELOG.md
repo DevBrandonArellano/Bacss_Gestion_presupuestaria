@@ -18,6 +18,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Importar extractos bancarios (CSV)**: sube el archivo de tu banco, revisa
+  la vista previa (fechas dd/mm/aaaa o ISO, montos con coma o punto) y confirma.
+  Los movimientos ya registrados se marcan como duplicados y no se vuelven a
+  cargar; las filas con errores se explican. Con las **reglas de categoría**
+  ("si dice netflix → Suscripciones") cada fila llega ya categorizada, y puedes
+  cambiarla antes de importar.
 - **Movimientos recurrentes**: registra una vez el arriendo, el sueldo o una
   suscripción (semanal, mensual, trimestral o anual) y se generan solos en cada
   fecha. Puedes elegir que se registren sin preguntar o que queden "por
