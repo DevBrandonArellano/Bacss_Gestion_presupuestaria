@@ -10,9 +10,11 @@ interface CredentialsFormProps {
   action: (prevState: AuthActionState, formData: FormData) => Promise<AuthActionState>;
   submitLabel: string;
   pendingLabel: string;
+  /** Ruta interna a la que volver tras entrar (se valida en el servidor). */
+  next?: string;
 }
 
-export function CredentialsForm({ action, submitLabel, pendingLabel }: CredentialsFormProps) {
+export function CredentialsForm({ action, submitLabel, pendingLabel, next }: CredentialsFormProps) {
   const [state, formAction, isPending] = useActionState<AuthActionState, FormData>(action, {});
 
   if (state.pending) {
@@ -26,6 +28,7 @@ export function CredentialsForm({ action, submitLabel, pendingLabel }: Credentia
 
   return (
     <form action={formAction} className="flex w-full flex-col gap-5">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required />

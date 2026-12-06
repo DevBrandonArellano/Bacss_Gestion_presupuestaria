@@ -13,6 +13,8 @@ import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
 import { fromCents } from "@/lib/core/money";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { RecordNotFoundError } from "@/lib/data/errors";
 import { deleteContributionAction, deleteGoalAction } from "@/lib/data/goals/actions";
@@ -32,6 +34,7 @@ async function loadGoal(organizationId: string, id: string, today: Date) {
 export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "goals:write");
 
   const { id } = await props.params;
   const today = todayDateOnly();
@@ -83,6 +86,7 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
             </dd>
           </div>
         </dl>
+        {canWrite ? (
         <div className="flex flex-wrap items-start gap-2">
           <GoalEditToggle
             goal={{ id: goal.id, name: goal.name, targetAmount: goal.targetAmount, targetDate: goal.targetDate, priority: goal.priority }}
@@ -96,6 +100,7 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
             <Trash2 aria-hidden /> Eliminar meta
           </ConfirmActionButton>
         </div>
+        ) : null}
       </section>
 
       <Card>
@@ -105,7 +110,11 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
             <CardDescription>Los aportes son un registro de lo que apartas; no mueven dinero entre tus cuentas.</CardDescription>
           </div>
         </CardHeader>
-        <ContributionForm goalId={goal.id} today={toDateInputValue(today)} />
+        {canWrite ? (
+          <ContributionForm goalId={goal.id} today={toDateInputValue(today)} />
+        ) : (
+          <ReadOnlyNotice role={context.role} permission="goals:write" />
+        )}
       </Card>
 
       <Card>
@@ -128,6 +137,7 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
                     amountColor={c.amount >= 0 ? "var(--color-status-good)" : undefined}
                   />
                 </div>
+                {canWrite ? (
                 <ConfirmActionButton
                   action={deleteContributionAction}
                   id={c.id}
@@ -137,6 +147,7 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
                 >
                   <Trash2 aria-hidden /> Borrar
                 </ConfirmActionButton>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adjustmentsSchema } from "@/lib/core/scenarios/adjustments-schema";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -21,8 +21,9 @@ function parseJson(value: FormDataEntryValue | null): unknown {
 }
 
 export async function createScenarioAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("scenarios:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
   const name = z.string().trim().min(1, "Ponle un nombre al escenario.").max(80).safeParse(formData.get("name"));
   if (!name.success) return validationError(name.error.issues);
   const adjustments = adjustmentsSchema.safeParse(parseJson(formData.get("adjustments")));
@@ -47,8 +48,9 @@ export async function createScenarioAction(_prev: ActionState, formData: FormDat
 }
 
 export async function deleteScenarioAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("scenarios:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
   const id = z.string().min(1).safeParse(formData.get("id"));
   if (!id.success) return { error: "Falta el identificador del escenario." };
 

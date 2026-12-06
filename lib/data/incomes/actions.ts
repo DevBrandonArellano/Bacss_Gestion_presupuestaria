@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { incomeRepository } from "@/lib/data/repositories/income-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -37,8 +37,9 @@ function revalidate() {
 }
 
 export async function createIncomeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const parsed = parseIncome(formData);
   if (!parsed.success) return validationError(parsed.error.issues);
@@ -56,8 +57,9 @@ export async function createIncomeAction(_prev: ActionState, formData: FormData)
 }
 
 export async function updateIncomeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   const parsed = parseIncome(formData);
@@ -82,8 +84,9 @@ export async function updateIncomeAction(_prev: ActionState, formData: FormData)
 }
 
 export async function deleteIncomeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);

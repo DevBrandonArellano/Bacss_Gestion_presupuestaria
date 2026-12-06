@@ -17,6 +17,8 @@ export async function proxy(request: NextRequest) {
   if (!session && !isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    // Un enlace de invitación abierto sin sesión vuelve a la invitación tras entrar.
+    url.search = pathname.startsWith("/invitacion/") ? `?next=${encodeURIComponent(pathname)}` : "";
     return NextResponse.redirect(url);
   }
 

@@ -12,6 +12,7 @@ import { TransactionRow } from "@/components/ui/transaction-row";
 import type { LedgerEntryKind } from "@/lib/core/account-balance";
 import { fromCents } from "@/lib/core/money";
 import { archiveAccountAction, restoreAccountAction } from "@/lib/data/accounts/actions";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { RecordNotFoundError } from "@/lib/data/errors";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
@@ -39,6 +40,7 @@ async function loadLedger(organizationId: string, accountId: string) {
 export default async function AccountLedgerPage(props: PageProps<"/cuentas/[id]">) {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canEdit = can(context.role, "catalog:write");
 
   const { id } = await props.params;
   const { pagina } = await props.searchParams;
@@ -102,7 +104,7 @@ export default async function AccountLedgerPage(props: PageProps<"/cuentas/[id]"
       </section>
 
       <section className="flex flex-wrap items-start gap-3" aria-label="Acciones de la cuenta">
-        {account.isArchived ? (
+        {!canEdit ? null : account.isArchived ? (
           <ConfirmActionButton action={restoreAccountAction} id={account.id}>
             <ArchiveRestore aria-hidden /> Restaurar cuenta
           </ConfirmActionButton>

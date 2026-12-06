@@ -8,6 +8,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MAX_IMPORT_ROWS } from "@/lib/core/import/limits";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { deleteCategoryRuleAction } from "@/lib/data/import/actions";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
@@ -18,6 +20,8 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 export default async function ImportPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canImport = can(context.role, "movements:write");
+  const canEditRules = can(context.role, "catalog:write");
 
   const [accounts, categories, rules] = await withOrgContext(context.organizationId, async (tx) => [
     await accountRepository.listOptions(tx, context.organizationId),
@@ -38,7 +42,9 @@ export default async function ImportPage() {
         description={`Carga movimientos desde el CSV de tu banco (hasta ${MAX_IMPORT_ROWS} filas). Los duplicados se detectan solos.`}
         icon={<FileUp />}
       />
-      {accounts.length === 0 ? (
+      {!canImport ? (
+        <ReadOnlyNotice role={context.role} permission="movements:write" />
+      ) : accounts.length === 0 ? (
         <EmptyState icon={<FileUp />}>Primero crea una cuenta en Cuentas: cada extracto pertenece a una.</EmptyState>
       ) : (
         <ImportWizard accounts={accounts} categories={categoryGroups} />
@@ -54,7 +60,7 @@ export default async function ImportPage() {
             </CardDescription>
           </div>
         </CardHeader>
-        <CategoryRuleForm categories={categoryGroups} />
+        {canEditRules ? <CategoryRuleForm categories={categoryGroups} /> : null}
         {rules.length === 0 ? (
           <EmptyState icon={<Tags />}>Sin reglas todavía.</EmptyState>
         ) : (
@@ -65,9 +71,11 @@ export default async function ImportPage() {
                   «<strong>{rule.pattern}</strong>» → {rule.categoryName}{" "}
                   <span className="text-xs text-muted-foreground">({rule.kind === "EXPENSE" ? "gasto" : "ingreso"})</span>
                 </span>
-                <ConfirmActionButton action={deleteCategoryRuleAction} id={rule.id} variant="ghost">
-                  <Trash2 aria-hidden /> Borrar
-                </ConfirmActionButton>
+                {canEditRules ? (
+                  <ConfirmActionButton action={deleteCategoryRuleAction} id={rule.id} variant="ghost">
+                    <Trash2 aria-hidden /> Borrar
+                  </ConfirmActionButton>
+                ) : null}
               </li>
             ))}
           </ul>

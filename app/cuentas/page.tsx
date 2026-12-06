@@ -14,6 +14,8 @@ import { IconBubble } from "@/components/ui/icon-bubble";
 import { TransactionRow } from "@/components/ui/transaction-row";
 import { fromCents } from "@/lib/core/money";
 import { restoreAccountAction } from "@/lib/data/accounts/actions";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
@@ -24,6 +26,8 @@ import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 export default async function AccountsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canEditAccounts = can(context.role, "catalog:write");
+  const canMove = can(context.role, "movements:write");
 
   const [allAccounts, transfers] = await withOrgContext(context.organizationId, async (tx) => [
     await accountRepository.listWithBalances(tx, context.organizationId),
@@ -38,7 +42,7 @@ export default async function AccountsPage() {
   return (
     <PageContainer>
       <PageHeader title="Cuentas" description="Dónde vive tu dinero y cómo se mueve entre cuentas." icon={<Wallet />} />
-      <AccountForm />
+      {canEditAccounts ? <AccountForm /> : <ReadOnlyNotice role={context.role} permission="catalog:write" />}
 
       {accounts.length === 0 ? (
         <EmptyState icon={<Wallet />}>Aún no tienes cuentas. Agrega la primera arriba.</EmptyState>
@@ -107,9 +111,11 @@ export default async function AccountsPage() {
                   <span className="truncate font-bold text-muted-foreground">{account.name}</span>
                   <span className="text-xs text-muted-foreground">{accountTypeMeta(account.type).label}</span>
                 </div>
-                <ConfirmActionButton action={restoreAccountAction} id={account.id}>
-                  <ArchiveRestore aria-hidden /> Restaurar
-                </ConfirmActionButton>
+                {canEditAccounts ? (
+                  <ConfirmActionButton action={restoreAccountAction} id={account.id}>
+                    <ArchiveRestore aria-hidden /> Restaurar
+                  </ConfirmActionButton>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -118,7 +124,9 @@ export default async function AccountsPage() {
 
       <section className="flex flex-col gap-6">
         <h2 className="text-xl font-extrabold tracking-tight">Transferencias entre cuentas</h2>
-        {accounts.length >= 2 ? (
+        {!canMove ? (
+          <ReadOnlyNotice role={context.role} permission="movements:write" />
+        ) : accounts.length >= 2 ? (
           <TransferForm accounts={accountOptions} />
         ) : (
           <EmptyState icon={<ArrowRightLeft />}>Necesitas al menos dos cuentas para registrar una transferencia.</EmptyState>
@@ -135,6 +143,7 @@ export default async function AccountsPage() {
               {transfers.map((transfer) => (
                 <EditableItem
                   key={transfer.id}
+                  readOnly={!canMove}
                   id={transfer.id}
                   itemLabel={`transferencia ${transfer.fromAccount.name} → ${transfer.toAccount.name}`}
                   deleteAction={deleteTransferAction}

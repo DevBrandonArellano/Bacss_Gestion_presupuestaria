@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
+import { organizationRepository } from "@/lib/data/repositories/organization-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
 // Plus Jakarta Sans: geometría redondeada que acompaña el estilo neumórfico.
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const unreadCount = context
     ? await withOrgContext(context.organizationId, (tx) => notificationRepository.unreadCount(tx, context.userId))
     : 0;
+  const organizations = context ? await organizationRepository.listForUser(context.userId) : [];
 
   return (
     <html
@@ -36,7 +38,20 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ThemeProvider>{context ? <AppShell email={context.email} unreadCount={unreadCount}>{children}</AppShell> : children}</ThemeProvider>
+        <ThemeProvider>
+          {context ? (
+            <AppShell
+              email={context.email}
+              unreadCount={unreadCount}
+              organizations={organizations}
+              activeOrganizationId={context.organizationId}
+            >
+              {children}
+            </AppShell>
+          ) : (
+            children
+          )}
+        </ThemeProvider>
       </body>
     </html>
   );

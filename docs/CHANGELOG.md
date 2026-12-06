@@ -95,6 +95,24 @@
   es `< hasta + 1 día`, con test de regresión.
 - Evidencia: 7 tests del núcleo, 3 de filtros, 3 de BD (con aislamiento), E2E
   `reports.spec.ts` (descarga y valida el CSV; emula `print`); suite 24/24.
+- F9: modo empresa. Migración `5_invitations` (modelo `Invitation`, con RLS).
+  `lib/core/permissions.ts`: matriz pura rol × permiso (7 permisos), roles
+  asignables y quién gestiona a quién. `authorize(permiso)` es la primera línea
+  de **todas** las Server Actions (reemplaza a `getCurrentUserContext` en
+  `lib/data/*/actions.ts`); un test estático compara cada acción exportada con
+  el permiso esperado y falla ante una acción nueva sin registrar.
+  Organización activa en cookie httpOnly, siempre validada contra `Membership`.
+  Invitaciones: token `<orgId>.<secreto>` (se guarda solo el SHA-256; el orgId
+  permite buscarla bajo RLS), una vez, 7 días, mismo email que la sesión.
+  Login con `next` seguro (`safeNextPath`) para volver a la invitación.
+  `sendEmail` genérico (verificación e invitaciones) y corrección del `??` en
+  `RESEND_FROM_EMAIL` del correo de verificación. UI: selector de organización,
+  `/organizacion`, `/invitacion/[token]`, `ReadOnlyNotice` y
+  `EditableItem readOnly` en todas las páginas con formularios.
+- Evidencia: 44 tests de la matriz, 2 de redirección, 3 de correo, 14 del test
+  estático de acciones, 6 de BD (incluye aislamiento por RLS de invitaciones),
+  E2E `organizations.spec.ts` (un Empleado rebajado a Visor con el formulario
+  abierto recibe el rechazo del servidor); suite 25/25.
 
 ## 2026-12-04
 

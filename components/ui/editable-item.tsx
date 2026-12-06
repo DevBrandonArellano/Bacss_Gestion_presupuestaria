@@ -37,6 +37,8 @@ interface EditableItemProps {
   className?: string;
   /** Alineación vertical de los botones respecto al contenido. */
   actionsAlign?: "center" | "start";
+  /** Sin permiso para cambiar: solo la fila, sin Editar ni Eliminar. */
+  readOnly?: boolean;
 }
 
 /**
@@ -52,9 +54,14 @@ export function EditableItem({
   itemLabel,
   className,
   actionsAlign = "center",
+  readOnly = false,
 }: EditableItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [deleteState, formAction, isDeleting] = useActionState(deleteAction, {});
+
+  if (readOnly) {
+    return <li className={cn("rounded-2xl p-1", className)}>{children}</li>;
+  }
 
   return (
     <li

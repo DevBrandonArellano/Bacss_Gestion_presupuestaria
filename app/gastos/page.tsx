@@ -7,6 +7,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
@@ -18,6 +20,7 @@ import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 export default async function ExpensesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "movements:write");
 
   const [categories, accounts, expenses] = await withOrgContext(context.organizationId, async (tx) => [
     await categoryRepository.listByOrganization(tx, context.organizationId),
@@ -34,7 +37,9 @@ export default async function ExpensesPage() {
     <PageContainer>
       <PageHeader title="Gastos" description="Registra y revisa en qué se va tu dinero." icon={<ArrowUpCircle />} />
 
-      {accounts.length === 0 || expenseCategories.length === 0 ? (
+      {!canWrite ? (
+        <ReadOnlyNotice role={context.role} permission="movements:write" />
+      ) : accounts.length === 0 || expenseCategories.length === 0 ? (
         <EmptyState icon={<Receipt />}>
           Primero crea al menos una cuenta y una categoría de gasto para poder registrar gastos.
         </EmptyState>
@@ -58,6 +63,7 @@ export default async function ExpensesPage() {
             {expenses.map((expense) => (
               <EditableItem
                 key={expense.id}
+                readOnly={!canWrite}
                 id={expense.id}
                 itemLabel={expense.description}
                 deleteAction={deleteExpenseAction}

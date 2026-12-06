@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ALERT_TYPES, CONFIGURABLE_CHANNELS, preferenceFieldName } from "@/lib/core/notifications/preference-matrix";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -22,8 +22,10 @@ async function runOnNotification(
   command: "markRead" | "archive",
   fallback: string,
 ): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  // Sin permiso de rol: cada usuario gestiona solo sus propias notificaciones.
+  const access = await authorize(null);
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);
@@ -49,8 +51,10 @@ export async function archiveNotificationAction(_prev: ActionState, formData: Fo
 }
 
 export async function markAllNotificationsReadAction(): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  // Sin permiso de rol: cada usuario gestiona solo sus propias notificaciones.
+  const access = await authorize(null);
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   try {
     await withOrgContext(context.organizationId, (tx) => notificationRepository.markAllRead(tx, context.userId));
@@ -63,8 +67,10 @@ export async function markAllNotificationsReadAction(): Promise<ActionState> {
 }
 
 export async function saveNotificationPreferencesAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  // Sin permiso de rol: cada usuario gestiona solo sus propias notificaciones.
+  const access = await authorize(null);
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   // Un checkbox sin marcar no viaja en el formulario: cada celda se guarda explícitamente.
   const entries = ALERT_TYPES.flatMap((type) =>

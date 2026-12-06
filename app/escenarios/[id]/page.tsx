@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ScenarioTable } from "@/components/scenarios/scenario-table";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { RecordNotFoundError } from "@/lib/data/errors";
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
@@ -56,9 +57,11 @@ export default async function ScenarioPage({ params }: PageProps<"/escenarios/[i
         )}
       </Card>
 
+      {can(context.role, "scenarios:write") ? (
       <ConfirmActionButton action={deleteScenarioAction} id={scenario.id} variant="ghost" confirm="¿Borrar este escenario?" confirmLabel="Sí, borrar">
         <Trash2 aria-hidden /> Borrar escenario
       </ConfirmActionButton>
+      ) : null}
     </PageContainer>
   );
 }

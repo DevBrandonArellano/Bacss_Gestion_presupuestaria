@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { PreviewStatus } from "@/lib/core/import/preview";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { categoryRuleRepository, importRepository } from "@/lib/data/repositories/import-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -55,8 +55,9 @@ export type PreviewState = ActionState & {
 };
 
 export async function previewImportAction(_prev: PreviewState, formData: FormData): Promise<PreviewState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
   const parsed = readPreviewFields(formData);
   if (!parsed.success) return validationError(parsed.error.issues);
 
@@ -86,8 +87,9 @@ export async function previewImportAction(_prev: PreviewState, formData: FormDat
 export type CommitState = ActionState & { result?: { imported: number; duplicates: number; errors: number } };
 
 export async function commitImportAction(_prev: CommitState, formData: FormData): Promise<CommitState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
   const parsed = readPreviewFields(formData);
   if (!parsed.success) return validationError(parsed.error.issues);
   const extra = z
@@ -131,8 +133,9 @@ export async function commitImportAction(_prev: CommitState, formData: FormData)
 }
 
 export async function createCategoryRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
   const parsed = z
     .object({
       pattern: z.string().trim().min(1, "Escribe el texto a buscar.").max(100),
@@ -153,8 +156,9 @@ export async function createCategoryRuleAction(_prev: ActionState, formData: For
 }
 
 export async function deleteCategoryRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
   const id = z.string().min(1).safeParse(formData.get("id"));
   if (!id.success) return { error: "Falta el identificador de la regla." };
 

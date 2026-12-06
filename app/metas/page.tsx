@@ -5,6 +5,8 @@ import { GoalForm } from "@/components/goals/goal-form";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { goalRepository } from "@/lib/data/repositories/goal-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -13,6 +15,7 @@ import { formatMoney, todayDateOnly } from "@/lib/format";
 export default async function GoalsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "goals:write");
 
   const goals = await withOrgContext(context.organizationId, (tx) =>
     goalRepository.list(tx, context.organizationId, todayDateOnly()),
@@ -30,7 +33,7 @@ export default async function GoalsPage() {
         }
         icon={<Target />}
       />
-      <GoalForm />
+      {canWrite ? <GoalForm /> : <ReadOnlyNotice role={context.role} permission="goals:write" />}
       {goals.length === 0 ? (
         <EmptyState icon={<Target />}>Todavía no tienes metas. Crea la primera con el formulario de arriba.</EmptyState>
       ) : (

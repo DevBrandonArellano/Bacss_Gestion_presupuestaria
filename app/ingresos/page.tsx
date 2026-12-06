@@ -7,6 +7,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
@@ -18,6 +20,7 @@ import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 export default async function IncomesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "movements:write");
 
   const [categories, accounts, incomes] = await withOrgContext(context.organizationId, async (tx) => [
     await categoryRepository.listByOrganization(tx, context.organizationId),
@@ -32,7 +35,9 @@ export default async function IncomesPage() {
     <PageContainer>
       <PageHeader title="Ingresos" description="Todo lo que entra a tus cuentas." icon={<ArrowDownCircle />} />
 
-      {accounts.length === 0 || incomeCategories.length === 0 ? (
+      {!canWrite ? (
+        <ReadOnlyNotice role={context.role} permission="movements:write" />
+      ) : accounts.length === 0 || incomeCategories.length === 0 ? (
         <EmptyState icon={<Banknote />}>
           Primero crea al menos una cuenta y una categoría de ingreso para poder registrar ingresos.
         </EmptyState>
@@ -56,6 +61,7 @@ export default async function IncomesPage() {
             {incomes.map((income) => (
               <EditableItem
                 key={income.id}
+                readOnly={!canWrite}
                 id={income.id}
                 itemLabel={income.description}
                 deleteAction={deleteIncomeAction}

@@ -5,6 +5,8 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { deleteBudgetAction } from "@/lib/data/budgets/actions";
 import { budgetRepository } from "@/lib/data/repositories/budget-repository";
@@ -23,6 +25,7 @@ const PERIOD_LABELS: Record<string, string> = {
 export default async function BudgetsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "budgets:write");
 
   const [budgets, categories] = await withOrgContext(context.organizationId, async (tx) => [
     await budgetRepository.listByOrganization(tx, context.organizationId),
@@ -41,7 +44,7 @@ export default async function BudgetsPage() {
         icon={<PiggyBank />}
       />
 
-      <BudgetForm categories={expenseCategories} />
+      {canWrite ? <BudgetForm categories={expenseCategories} /> : <ReadOnlyNotice role={context.role} permission="budgets:write" />}
 
       {budgets.length === 0 ? (
         <EmptyState icon={<PiggyBank />}>Aún no tienes presupuestos. Crea el primero con el formulario de arriba.</EmptyState>
@@ -54,6 +57,7 @@ export default async function BudgetsPage() {
             return (
               <EditableItem
                 key={budget.id}
+                readOnly={!canWrite}
                 id={budget.id}
                 itemLabel={budget.name}
                 deleteAction={deleteBudgetAction}

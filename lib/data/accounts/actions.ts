@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
 import { BusinessRuleError } from "@/lib/data/errors";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -59,8 +59,9 @@ function revalidate() {
 }
 
 export async function createAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const type = z.enum(ACCOUNT_TYPES).safeParse(formData.get("type"));
   if (!type.success) return { error: "Selecciona un tipo de cuenta." };
@@ -86,8 +87,9 @@ export async function createAccountAction(_prev: ActionState, formData: FormData
 }
 
 export async function updateAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   const parsed = readFields(formData);
@@ -119,8 +121,9 @@ async function runAccountCommand(
   command: "archive" | "restore",
   fallback: string,
 ): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);

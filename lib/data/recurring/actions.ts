@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import type { Permission } from "@/lib/core/permissions";
+import { authorize } from "@/lib/data/auth/authorize";
 import { safeParseTemplate } from "@/lib/data/recurring/template";
 import { recurringRepository } from "@/lib/data/repositories/recurring-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -29,8 +30,9 @@ function revalidate() {
 }
 
 export async function createRecurringRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const type = z.enum(["EXPENSE", "INCOME"]).safeParse(formData.get("type"));
   if (!type.success) return { error: "Indica si es un gasto o un ingreso." };
@@ -72,12 +74,14 @@ export async function createRecurringRuleAction(_prev: ActionState, formData: Fo
 }
 
 async function withRule(
+  permission: Permission,
   formData: FormData,
   fallback: string,
   run: (organizationId: string, actorUserId: string, id: string) => Promise<unknown>,
 ): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize(permission);
+  if (!access.ok) return access.state;
+  const { context } = access;
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);
   try {
@@ -90,13 +94,13 @@ async function withRule(
 }
 
 export async function pauseRecurringRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return withRule(formData, "No se pudo pausar la regla.", (organizationId, actorUserId, id) =>
+  return withRule("catalog:write", formData, "No se pudo pausar la regla.", (organizationId, actorUserId, id) =>
     withOrgContext(organizationId, (tx) => recurringRepository.setActive(tx, { organizationId, actorUserId, id }, false)),
   );
 }
 
 export async function resumeRecurringRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return withRule(formData, "No se pudo reanudar la regla.", (organizationId, actorUserId, id) =>
+  return withRule("catalog:write", formData, "No se pudo reanudar la regla.", (organizationId, actorUserId, id) =>
     withOrgContext(organizationId, async (tx) => {
       await recurringRepository.setActive(tx, { organizationId, actorUserId, id }, true);
       await recurringRepository.runDue(tx, organizationId, todayDateOnly());
@@ -105,13 +109,13 @@ export async function resumeRecurringRuleAction(_prev: ActionState, formData: Fo
 }
 
 export async function deleteRecurringRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return withRule(formData, "No se pudo eliminar la regla.", (organizationId, actorUserId, id) =>
+  return withRule("catalog:write", formData, "No se pudo eliminar la regla.", (organizationId, actorUserId, id) =>
     withOrgContext(organizationId, (tx) => recurringRepository.delete(tx, { organizationId, actorUserId, id })),
   );
 }
 
 export async function skipOccurrenceAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return withRule(formData, "No se pudo omitir el movimiento.", (organizationId, actorUserId, id) =>
+  return withRule("movements:write", formData, "No se pudo omitir el movimiento.", (organizationId, actorUserId, id) =>
     withOrgContext(organizationId, (tx) => recurringRepository.skip(tx, { organizationId, actorUserId, id })),
   );
 }
@@ -124,7 +128,7 @@ export async function confirmOccurrenceAction(_prev: ActionState, formData: Form
     .nullable()
     .safeParse(formData.get("amount") || null);
   if (!amount.success) return validationError(amount.error.issues);
-  return withRule(formData, "No se pudo confirmar el movimiento.", (organizationId, actorUserId, id) =>
+  return withRule("movements:write", formData, "No se pudo confirmar el movimiento.", (organizationId, actorUserId, id) =>
     withOrgContext(organizationId, (tx) => recurringRepository.confirm(tx, { organizationId, actorUserId, id, amount: amount.data })),
   );
 }

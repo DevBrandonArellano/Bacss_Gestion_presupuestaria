@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { goalRepository } from "@/lib/data/repositories/goal-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -36,8 +36,9 @@ function revalidate() {
 }
 
 export async function createGoalAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("goals:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const fields = readGoalFields(formData);
   if (!fields.success) return validationError(fields.error.issues);
@@ -66,8 +67,9 @@ export async function createGoalAction(_prev: ActionState, formData: FormData): 
 }
 
 export async function updateGoalAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("goals:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);
@@ -92,8 +94,9 @@ export async function updateGoalAction(_prev: ActionState, formData: FormData): 
 }
 
 export async function deleteGoalAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("goals:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);
@@ -119,8 +122,9 @@ const contributionSchema = z.object({
 });
 
 export async function addContributionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("goals:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const parsed = contributionSchema.safeParse({
     goalId: formData.get("goalId"),
@@ -150,8 +154,9 @@ export async function addContributionAction(_prev: ActionState, formData: FormDa
 }
 
 export async function deleteContributionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("goals:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);

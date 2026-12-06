@@ -2,6 +2,7 @@ import type * as React from "react";
 import { LogOut, Sparkles } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
 import { NotificationBell } from "@/components/layout/notification-bell";
+import { OrganizationSwitcher, type OrganizationSwitcherOption } from "@/components/layout/organization-switcher";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/data/auth/actions";
@@ -31,10 +32,14 @@ function initials(email: string): string {
 export function AppShell({
   email,
   unreadCount,
+  organizations,
+  activeOrganizationId,
   children,
 }: {
   email: string;
   unreadCount: number;
+  organizations: OrganizationSwitcherOption[];
+  activeOrganizationId: string;
   children: React.ReactNode;
 }) {
   return (
@@ -54,6 +59,9 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-3 px-4 pt-2 sm:px-8 lg:pt-7 print:hidden">
+          <div className="mr-auto">
+            <OrganizationSwitcher organizations={organizations} activeId={activeOrganizationId} />
+          </div>
           <NotificationBell unreadCount={unreadCount} />
           <div className="flex min-w-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 neu-raised-sm">
             <span

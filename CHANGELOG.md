@@ -18,6 +18,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Modo empresa**: crea una empresa aparte de tus finanzas personales y
+  cambia entre ellas con el selector de arriba. Invita a tu equipo por email
+  (el enlace vence en 7 días y solo sirve para ese correo) con un rol:
+  Propietario, Administrador, Finanzas, Responsable, Empleado o Visor. Cada
+  rol ve todo, pero solo puede cambiar lo que le corresponde; los botones que
+  no aplican desaparecen y el servidor rechaza igual cualquier intento.
 - **Reportes**: elige un período y, si quieres, una cuenta o categoría, y ve
   ingresos, gastos y neto, el reparto por categoría y la evolución mes a mes.
   Descarga los movimientos en CSV (se abre bien en Excel) o imprime el reporte

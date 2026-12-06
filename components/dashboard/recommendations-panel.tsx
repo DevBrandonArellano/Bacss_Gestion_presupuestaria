@@ -7,7 +7,8 @@ import { fromCents } from "@/lib/core/money";
 import type { Recommendation } from "@/lib/core/recommendations/types";
 import { formatMoney } from "@/lib/format";
 
-export function RecommendationsPanel({ recommendations }: { recommendations: Recommendation[] }) {
+/** `canApply`: el rol puede cambiar presupuestos (si no, se muestra la sugerencia sin el botón). */
+export function RecommendationsPanel({ recommendations, canApply }: { recommendations: Recommendation[]; canApply: boolean }) {
   return (
     <section className="flex flex-col gap-4 rounded-3xl p-5 neu-raised sm:p-6">
       <div className="flex items-start gap-3">
@@ -33,7 +34,7 @@ export function RecommendationsPanel({ recommendations }: { recommendations: Rec
                 <p className="font-bold">{rec.whatDetected}</p>
                 <p className="text-muted-foreground">{rec.why}</p>
                 <p>{rec.suggestion}</p>
-                {rec.reallocation ? (
+                {rec.reallocation && canApply ? (
                   <div className="mt-2">
                     <ApplyReallocationButton
                       // Key derivada de la sugerencia: si tras aplicar aparece otra

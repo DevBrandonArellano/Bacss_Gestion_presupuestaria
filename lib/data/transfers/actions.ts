@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -35,8 +35,9 @@ function revalidate() {
 }
 
 export async function createTransferAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const parsed = parseTransfer(formData);
   if (!parsed.success) return validationError(parsed.error.issues);
@@ -54,8 +55,9 @@ export async function createTransferAction(_prev: ActionState, formData: FormDat
 }
 
 export async function updateTransferAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   const parsed = parseTransfer(formData);
@@ -80,8 +82,9 @@ export async function updateTransferAction(_prev: ActionState, formData: FormDat
 }
 
 export async function deleteTransferAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("movements:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return validationError(id.error.issues);

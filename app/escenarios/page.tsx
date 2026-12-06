@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ScenarioBuilder } from "@/components/scenarios/scenario-builder";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -14,6 +16,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 export default async function ScenariosPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "scenarios:write");
 
   const [base, scenarios] = await withOrgContext(context.organizationId, async (tx) => [
     await scenarioRepository.currentBase(tx, context.organizationId),
@@ -27,7 +30,9 @@ export default async function ScenariosPage() {
         description={base ? `¿Qué pasa si…? Simula cambios sobre «${base.budgetName}» sin tocar tus datos.` : "¿Qué pasa si…? Simula cambios sobre tu presupuesto sin tocar tus datos."}
         icon={<FlaskConical />}
       />
-      {base && base.categories.length > 0 ? (
+      {!canWrite ? (
+        <ReadOnlyNotice role={context.role} permission="scenarios:write" />
+      ) : base && base.categories.length > 0 ? (
         <ScenarioBuilder base={base} />
       ) : (
         <EmptyState icon={<FlaskConical />}>Crea un presupuesto vigente con categorías en Presupuestos para simular escenarios.</EmptyState>

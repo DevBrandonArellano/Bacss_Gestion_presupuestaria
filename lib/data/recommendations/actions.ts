@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import {
   ReallocationCrossBudgetError,
   ReallocationExceedsAvailableError,
@@ -31,8 +31,9 @@ export async function applyReallocationAction(
   _prev: ApplyReallocationState,
   formData: FormData,
 ): Promise<ApplyReallocationState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("budgets:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const parsed = applyReallocationSchema.safeParse({
     fromAllocationId: formData.get("fromAllocationId"),

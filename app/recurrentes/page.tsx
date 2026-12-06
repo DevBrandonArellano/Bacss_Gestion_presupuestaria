@@ -9,6 +9,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import {
   deleteRecurringRuleAction,
@@ -31,6 +33,8 @@ const TYPE_META = {
 export default async function RecurringPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canEditRules = can(context.role, "catalog:write");
+  const canConfirm = can(context.role, "movements:write");
 
   const [rules, pending, categories, accounts] = await withOrgContext(context.organizationId, async (tx) => [
     await recurringRepository.list(tx, context.organizationId),
@@ -74,12 +78,14 @@ export default async function RecurringPage() {
                       amount={`${meta.sign}${formatMoney(occurrence.amount)}`}
                     />
                   </div>
+                  {canConfirm ? (
                   <div className="flex flex-wrap items-start gap-2">
                     <ConfirmOccurrenceForm id={occurrence.id} amount={occurrence.amount} label={occurrence.description} />
                     <ConfirmActionButton action={skipOccurrenceAction} id={occurrence.id} variant="ghost">
                       <SkipForward aria-hidden /> Omitir
                     </ConfirmActionButton>
                   </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -87,12 +93,16 @@ export default async function RecurringPage() {
         </Card>
       ) : null}
 
+      {canEditRules ? (
       <RecurringForm
         accounts={accounts}
         expenseCategories={expenseCategories}
         incomeCategories={incomeCategories}
         today={toDateInputValue(todayDateOnly())}
       />
+      ) : (
+        <ReadOnlyNotice role={context.role} permission="catalog:write" />
+      )}
 
       {rules.length === 0 ? (
         <EmptyState icon={<Repeat />}>Todavía no tienes reglas recurrentes.</EmptyState>
@@ -120,6 +130,7 @@ export default async function RecurringPage() {
                       amount={`${meta.sign}${formatMoney(rule.amount)}`}
                     />
                   </div>
+                  {canEditRules ? (
                   <div className="flex flex-wrap gap-2">
                     {rule.isActive ? (
                       <ConfirmActionButton action={pauseRecurringRuleAction} id={rule.id} variant="ghost">
@@ -140,6 +151,7 @@ export default async function RecurringPage() {
                       <Trash2 aria-hidden /> Eliminar
                     </ConfirmActionButton>
                   </div>
+                  ) : null}
                 </li>
               );
             })}

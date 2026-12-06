@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GoalsWidget } from "@/components/goals/goals-widget";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
 import { computeBudgetAlerts, computeBudgetRecommendations } from "@/lib/data/repositories/insights-repository";
@@ -207,7 +208,7 @@ export default async function DashboardPage() {
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <AlertsPanel alerts={alerts} />
-            <RecommendationsPanel recommendations={recommendations} />
+            <RecommendationsPanel recommendations={recommendations} canApply={can(context.role, "budgets:write")} />
           </div>
         </>
       )}

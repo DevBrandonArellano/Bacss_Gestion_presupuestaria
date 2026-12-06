@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { authorize } from "@/lib/data/auth/authorize";
 import { CategoryHasUsageError, categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
@@ -23,8 +23,9 @@ export async function createCategoryAction(
   _prev: CategoryActionState,
   formData: FormData,
 ): Promise<CategoryActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const parsed = createCategorySchema.safeParse({
     name: formData.get("name"),
@@ -49,8 +50,9 @@ export async function createCategoryAction(
 }
 
 export async function deactivateCategoryAction(categoryId: string, force: boolean): Promise<CategoryActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("catalog:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   try {
     await withOrgContext(context.organizationId, (tx) =>

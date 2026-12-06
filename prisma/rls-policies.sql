@@ -43,7 +43,7 @@ begin
       'expenses', 'incomes', 'transfers',
       'recurring_rules', 'recurring_occurrences', 'category_rules', 'budget_reallocations',
       'financial_goals', 'goal_contributions', 'scenarios', 'alert_rules', 'budget_alerts',
-      'recommendations', 'audit_logs'
+      'recommendations', 'audit_logs', 'invitations'
     ])
   loop
     execute format('alter table %I enable row level security', t);

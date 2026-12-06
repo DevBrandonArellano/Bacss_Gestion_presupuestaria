@@ -6,6 +6,8 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconBubble } from "@/components/ui/icon-bubble";
+import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -13,6 +15,7 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 export default async function CategoriesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const canWrite = can(context.role, "catalog:write");
 
   const categories = await withOrgContext(context.organizationId, (tx) =>
     categoryRepository.listByOrganization(tx, context.organizationId),
@@ -23,6 +26,7 @@ export default async function CategoriesPage() {
   return (
     <PageContainer>
       <PageHeader title="Categorías" description="Organiza tus gastos e ingresos (con subcategorías)." icon={<Tags />} />
+      {canWrite ? null : <ReadOnlyNotice role={context.role} permission="catalog:write" />}
 
       {/* Cada <section> tiene un único heading ("Gastos" / "Ingresos"): el E2E ubica la sección por él. */}
       <section className="flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
@@ -33,7 +37,7 @@ export default async function CategoriesPage() {
             </IconBubble>
             <h2 className="text-lg font-bold tracking-tight">Gastos</h2>
           </div>
-          <CreateCategoryForm kind="EXPENSE" />
+          {canWrite ? <CreateCategoryForm kind="EXPENSE" /> : null}
         </div>
         {expenseCategories.length === 0 ? (
           <EmptyState icon={<Tags />}>Sin categorías de gasto todavía.</EmptyState>
@@ -43,10 +47,12 @@ export default async function CategoriesPage() {
               <li key={category.id} className="rounded-2xl p-4 neu-inset-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold">{category.name}</span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CreateCategoryForm kind="EXPENSE" parentCategoryId={category.id} />
-                    <DeactivateCategoryButton categoryId={category.id} />
-                  </div>
+                  {canWrite ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CreateCategoryForm kind="EXPENSE" parentCategoryId={category.id} />
+                      <DeactivateCategoryButton categoryId={category.id} />
+                    </div>
+                  ) : null}
                 </div>
                 {category.subcategories.length > 0 ? (
                   <ul className="mt-3 flex flex-col gap-1.5 pl-2">
@@ -56,7 +62,7 @@ export default async function CategoriesPage() {
                           <CornerDownRight className="size-3.5" aria-hidden />
                           <span className="text-foreground">{sub.name}</span>
                         </span>
-                        <DeactivateCategoryButton categoryId={sub.id} />
+                        {canWrite ? <DeactivateCategoryButton categoryId={sub.id} /> : null}
                       </li>
                     ))}
                   </ul>
@@ -75,7 +81,7 @@ export default async function CategoriesPage() {
             </IconBubble>
             <h2 className="text-lg font-bold tracking-tight">Ingresos</h2>
           </div>
-          <CreateCategoryForm kind="INCOME" />
+          {canWrite ? <CreateCategoryForm kind="INCOME" /> : null}
         </div>
         {incomeCategories.length === 0 ? (
           <EmptyState icon={<Tags />}>Sin categorías de ingreso todavía.</EmptyState>
@@ -84,7 +90,7 @@ export default async function CategoriesPage() {
             {incomeCategories.map((category) => (
               <li key={category.id} className="flex items-center justify-between rounded-2xl p-4 neu-inset-sm">
                 <span className="font-bold">{category.name}</span>
-                <DeactivateCategoryButton categoryId={category.id} />
+                {canWrite ? <DeactivateCategoryButton categoryId={category.id} /> : null}
               </li>
             ))}
           </ul>

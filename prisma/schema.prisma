@@ -49,6 +49,7 @@ model User {
   auditLogs               AuditLog[]
   goalContributions       GoalContribution[]
   recurringRulesCreated   RecurringRule[]          @relation("RecurringRuleCreatedBy")
+  invitationsSent         Invitation[]             @relation("InvitationInvitedBy")
 
   @@map("users")
 }
@@ -138,6 +139,7 @@ model Organization {
   budgetAlerts         BudgetAlert[]
   recommendations      Recommendation[]
   auditLogs            AuditLog[]
+  invitations          Invitation[]
 
   @@map("organizations")
 }
@@ -155,6 +157,29 @@ model Membership {
   @@unique([organizationId, userId])
   @@index([userId])
   @@map("memberships")
+}
+
+/// Invitación a una organización BUSINESS. El enlace lleva `<organizationId>.<secreto>`:
+/// solo se guarda el SHA-256 del secreto, y el organizationId permite buscarla
+/// bajo RLS sin una consulta global. Se acepta una vez, antes de `expiresAt`,
+/// y solo con una sesión del mismo email.
+model Invitation {
+  id             String         @id @default(uuid())
+  organizationId String
+  email          String
+  role           MembershipRole
+  tokenHash      String         @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime       @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+  @@map("invitations")
 }
 
 // ============================================================

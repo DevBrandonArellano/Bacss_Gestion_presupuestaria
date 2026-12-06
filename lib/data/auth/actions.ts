@@ -4,6 +4,7 @@ import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { safeNextPath } from "@/lib/core/safe-redirect";
 import { auth } from "@/lib/data/auth/auth";
 import { ensureUserProvisioned } from "@/lib/data/auth/ensure-user-provisioned";
 
@@ -81,7 +82,7 @@ export async function signIn(_prev: AuthActionState, formData: FormData): Promis
   // Red de seguridad: si el hook de registro falló a mitad, la organización se
   // crea aquí y el usuario no queda sin acceso.
   await ensureUserProvisioned(userId);
-  redirect("/");
+  redirect(safeNextPath(formData.get("next")));
 }
 
 export async function signOut(): Promise<void> {
