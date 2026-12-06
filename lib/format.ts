@@ -3,6 +3,11 @@ export function formatMoney(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** Formato compacto sin decimales para ejes y tooltips de gráficos: `$1,235`. */
+export function formatMoneyShort(amount: number): string {
+  return `$${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
+
 // timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre
 // un día antes: estas fechas son date-only, coercidas a medianoche UTC.
 export function formatDate(date: Date): string {

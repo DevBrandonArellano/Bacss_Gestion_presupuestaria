@@ -1,0 +1,38 @@
+import type { Prisma } from "@prisma/client";
+import type { TransactionClient } from "@/lib/data/with-org-context";
+
+/**
+ * Catálogo cerrado de acciones auditables. Agregar una acción aquí obliga a
+ * decidir explícitamente su nombre (la página /auditoria las traduce).
+ */
+export const AUDIT_ACTIONS = ["BUDGET_REALLOCATION_APPLIED"] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export interface AuditEntry {
+  organizationId: string;
+  actorUserId: string;
+  action: AuditAction;
+  entityType: string;
+  entityId: string;
+  before?: Prisma.InputJsonValue | null;
+  after?: Prisma.InputJsonValue | null;
+}
+
+/**
+ * Registra una entrada de auditoría dentro de la MISMA transacción que la
+ * mutación: si la mutación se revierte, la auditoría también (y viceversa).
+ */
+export async function recordAudit(tx: TransactionClient, entry: AuditEntry) {
+  return tx.auditLog.create({
+    data: {
+      organizationId: entry.organizationId,
+      actorUserId: entry.actorUserId,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId,
+      before: entry.before ?? undefined,
+      after: entry.after ?? undefined,
+    },
+  });
+}

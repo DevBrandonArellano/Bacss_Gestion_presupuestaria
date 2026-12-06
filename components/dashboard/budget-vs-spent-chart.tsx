@@ -1,14 +1,11 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatMoneyShort } from "@/lib/format";
 import { AXIS_TICK, NEU_TOOLTIP_LABEL_STYLE, NEU_TOOLTIP_STYLE } from "@/components/dashboard/chart-tooltip-style";
 
 interface BudgetVsSpentChartProps {
   data: { categoryName: string; budgeted: number; spent: number }[];
-}
-
-function formatMoney(value: number): string {
-  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
 export function BudgetVsSpentChart({ data }: BudgetVsSpentChartProps) {
@@ -17,10 +14,10 @@ export function BudgetVsSpentChart({ data }: BudgetVsSpentChartProps) {
       <BarChart data={data} barGap={4} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="4 6" />
         <XAxis dataKey="categoryName" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-        <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={formatMoney} />
+        <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={formatMoneyShort} />
         <Tooltip
           cursor={{ fill: "var(--color-muted)", opacity: 0.6 }}
-          formatter={(value) => formatMoney(Number(value))}
+          formatter={(value) => formatMoneyShort(Number(value))}
           contentStyle={NEU_TOOLTIP_STYLE}
           labelStyle={NEU_TOOLTIP_LABEL_STYLE}
         />

@@ -1,4 +1,5 @@
 import { fromCents, toCents, type Cents } from "@/lib/core/money";
+import { recordAudit } from "@/lib/data/audit";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 export interface ApplyReallocationInput {
@@ -101,16 +102,14 @@ export const reallocationRepository = {
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        organizationId: input.organizationId,
-        actorUserId: input.requestedById,
-        action: "BUDGET_REALLOCATION_APPLIED",
-        entityType: "BudgetReallocation",
-        entityId: reallocation.id,
-        before: { fromAmount: fromCents(fromAmountCents), toAmount: fromCents(toAmountCents) },
-        after: { fromAmount: fromCents(fromAmountCents - amountCents), toAmount: fromCents(toAmountCents + amountCents) },
-      },
+    await recordAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.requestedById,
+      action: "BUDGET_REALLOCATION_APPLIED",
+      entityType: "BudgetReallocation",
+      entityId: reallocation.id,
+      before: { fromAmount: fromCents(fromAmountCents), toAmount: fromCents(toAmountCents) },
+      after: { fromAmount: fromCents(fromAmountCents - amountCents), toAmount: fromCents(toAmountCents + amountCents) },
     });
 
     return { reallocation, from: updatedFrom, to: updatedTo };
