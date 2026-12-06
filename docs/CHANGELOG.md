@@ -163,6 +163,12 @@
   consultar sin consumir; reiniciar; IP sin proxy ignorada), 1 de importación;
   E2E `security.spec.ts` (cabeceras, cero violaciones de CSP en 9 páginas,
   bloqueo tras 10 intentos fallidos).
+- F12: cierre. `docs/ARCHITECTURE.md` §N pasa a ser la fuente del roadmap con
+  la tabla real de 24 fases (antes remitía a PROGRESS, que remitía a §N);
+  §G/§J describen los crons diarios reales, §I queda como Fase 23, y §L/§M
+  reflejan permisos, auditoría, CSP y límites de intentos. Se corrigió "cada 6
+  horas" en el changelog de usuario. Pedido consolidado para `FUTURE_MAP.md`
+  (de A8) en HANDOFF H33. Regresión completa en verde.
 
 ## 2026-12-04
 
@@ -262,7 +268,8 @@ todavía — ver `docs/ARCHITECTURE.md` §I/§M):
   `syncBudgetAlerts`. Protegido por `CRON_SECRET` — sin la variable
   configurada, rechaza todo con 401 (fail closed). Probado a mano contra el
   dev server: 401 sin header, 200 con el header correcto.
-- **`vercel.json`** (nuevo): cron cada 6 horas (`0 */6 * * *`) apuntando a
+- **`vercel.json`** (nuevo): cron cada 6 horas (`0 */6 * * *`; luego pasó a
+  diario, `0 12 * * *`, porque el plan Hobby de Vercel no admite más) apuntando a
   `/api/cron/alerts` — ajustar si el proyecto termina en el plan Hobby de
   Vercel (limita cron jobs a una vez al día).
 - **`proxy.ts`**: se excluyó `/api` del matcher — sin esto, el middleware

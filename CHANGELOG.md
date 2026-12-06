@@ -95,7 +95,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   redistribución aplicada queda registrada en un historial de auditoría.
 - **Alertas automáticas en segundo plano**: además de calcularse cada vez que
   se abre el dashboard, las alertas de presupuesto ahora se revisan solas
-  cada 6 horas y quedan guardadas — no hace falta abrir la app para que el
+  una vez al día y quedan guardadas — no hace falta abrir la app para que el
   sistema detecte que una categoría entró en riesgo, y cada persona de la
   organización recibe una notificación in-app la primera vez que ocurre (no
   se repite si la situación no cambió).

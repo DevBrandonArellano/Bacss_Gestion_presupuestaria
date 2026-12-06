@@ -167,7 +167,8 @@ reabre tras haber estado `RESOLVED`; si una alerta activa deja de dispararse,
 la marca `RESOLVED` automáticamente. `app/api/cron/alerts/route.ts` (protegido
 por `CRON_SECRET`, ver §J) itera todas las organizaciones — cada una en su
 propia transacción vía `withOrgContext`, igual que cualquier repositorio — y
-`vercel.json` lo invoca cada 6 horas.
+`vercel.json` lo invoca una vez al día (12:00 UTC: el plan Hobby de Vercel
+no admite crons más frecuentes).
 **Pendiente**: providers reales de Email/WhatsApp (`NotificationService` ya
 está desacoplado — ver §I — pero no hay un `NotificationProvider` conectado a
 Resend todavía) y probar el flujo en un navegador real.
@@ -210,7 +211,7 @@ gastado en el período del presupuesto vigente, vía `tx.expense.aggregate`),
 no solo lo asignado — así que un gasto registrado entre que se generó la
 sugerencia y se confirma la redistribución sí se re-verifica.
 
-## I. WhatsApp (pendiente, Fase 13)
+## I. WhatsApp (pendiente, Fase 23)
 
 `NotificationService` (`lib/core/notifications/*`) ya está desacoplado por diseño
 (Open/Closed): agregar un `WhatsAppNotificationProvider` no requiere tocar el
@@ -219,8 +220,9 @@ templates pre-aprobados, opt-in explícito) queda para después del MVP.
 
 ## J. Vercel
 
-Cron Jobs (`vercel.json` → `crons`, cada 6h) invocando `app/api/cron/alerts/route.ts`,
-protegido con `CRON_SECRET` (Vercel lo manda como header `Authorization: Bearer`
+Cron Jobs diarios (`vercel.json` → `crons`): `app/api/cron/alerts/route.ts`
+(12:00 UTC) y `app/api/cron/recurring/route.ts` (11:00 UTC), protegidos con
+`CRON_SECRET` (Vercel lo manda como header `Authorization: Bearer`
 en cada invocación — sin la variable configurada, la ruta rechaza todo con 401
 en vez de quedar abierta). Runtime Node (no Edge) porque Prisma lo requiere.
 `proxy.ts` excluye `/api/*` de su matcher a propósito: las rutas de API se
@@ -282,9 +284,18 @@ sin filtro (RLS puro) y escritura cruzada rechazada.
 ## L. Seguridad
 
 Aislamiento por `organizationId` en cada query (nunca confiar en uno que venga del
-cliente) + RLS como segunda barrera. Autorización por rol en modo empresa
-(pendiente, Fase 20). Validación con Zod en cada Server Action. Prisma parametriza
-queries (sin SQL crudo). Secrets solo en variables de entorno.
+cliente) + RLS como segunda barrera; cada id que llega del cliente se verifica
+contra la organización (`lib/data/ownership.ts`). Autorización por rol: matriz
+pura `lib/core/permissions.ts` y `authorize(permiso)` como primera línea de toda
+Server Action (un test estático lo exige). Validación con Zod en cada Server
+Action. Prisma parametriza queries; el único SQL crudo usa plantillas
+etiquetadas (`set_config` del contexto RLS y el limitador de intentos). Toda
+mutación de datos de la organización queda en `AuditLog` en la misma
+transacción (test estático de cobertura; página `/auditoria`). Cabeceras: CSP
+con nonce por pedido (`proxy.ts`), HSTS, `frame-ancestors 'none'`,
+`Permissions-Policy`. Límites de intentos de login/registro como hooks de Better
+Auth (también para `auth.api.*`), con IP solo de un proxy de confianza. Secrets
+solo en variables de entorno; gitleaks en `evals` (G5).
 
 ## M. MVP
 
@@ -294,16 +305,50 @@ Transferencias, Dashboard con cálculos reales, gráficos, alertas (calculadas e
 cada carga, ver §G), recomendaciones con redistribución asistida y auditada
 (ver §H).
 
-**Pendiente**: `NotificationProvider` real para Email (Resend) y WhatsApp — hoy
-las alertas solo notifican in-app (ver §G) —, objetivos financieros, escenarios,
-reportes exportables, importación bancaria, modo empresa completo, auditoría
-general (hoy solo `BudgetReallocation` queda auditado), billing/SaaS.
+**Agregado después del MVP** (fases 10–22, ver §N): edición y borrado de
+movimientos y presupuestos, saldos y libro mayor por cuenta, bandeja y
+preferencias de notificaciones (in-app y email vía Resend), metas, movimientos
+recurrentes, importación de extractos CSV con reglas, escenarios, reportes con
+CSV e impresión, modo empresa (organizaciones, invitaciones, roles), auditoría
+general y endurecimiento de seguridad.
+
+**Pendiente**: WhatsApp (Fase 23) y billing/SaaS (Fase 24); ambos requieren
+servicios externos y quedaron fuera de alcance a propósito.
 
 ## N. Roadmap por fases
 
-Ver el detalle completo (objetivos, entregables, tests, criterio de salida de las
-24 fases) en `docs/PROGRESS.md`, que además indica qué fase está completa, en
-curso o pendiente.
+Fuente de verdad del roadmap. El estado detallado y la evidencia de cada fase
+están en `docs/PROGRESS.md`; el registro de cambios, en `docs/CHANGELOG.md`.
+
+| Fase | Alcance | Estado |
+|---|---|---|
+| 1 | Setup (Next.js, TS, Tailwind, Prisma, Vitest) | ✅ |
+| 2 | Base de datos y RLS | ✅ |
+| 3 | Autenticación (hoy Better Auth sobre Postgres propio) | ✅ |
+| 4 | Categorías y subcategorías | ✅ |
+| 5 | Presupuestos con validación de asignación | ✅ |
+| 6 | Cuentas, gastos, ingresos y transferencias | ✅ |
+| 7 | Dashboard y gráficos | ✅ |
+| 8 | Motor de presupuestos | ✅ |
+| 9 | Motor de alertas, cron y persistencia | ✅ |
+| 10 | Base común: `recordAudit`, formateadores (F0) | ✅ |
+| 11 | Editar y borrar movimientos y presupuestos (F1) | ✅ |
+| 12 | Saldos, libro mayor y archivado de cuentas (F2) | ✅ |
+| 13 | Notificaciones: bandeja y preferencias (F3) | ✅ |
+| 14 | Metas financieras (F4) | ✅ |
+| 15 | Movimientos recurrentes (F5) | ✅ |
+| 16 | Importación CSV y reglas de categoría (F6) | ✅ |
+| 17 | Escenarios "qué pasa si" (F7) | ✅ |
+| 18 | Reportes, CSV e impresión (F8) | ✅ |
+| 19 | Modo empresa: organizaciones, invitaciones, roles (F9) | ✅ |
+| 20 | Auditoría general (F10) | ✅ |
+| 21 | Seguridad: CSP, límites de intentos, revisiones (F11) | ✅ |
+| 22 | Cierre y documentación (F12) | ✅ |
+| 23 | WhatsApp (proveedor externo, §I) | ⬜ Fuera de alcance |
+| 24 | Billing / SaaS (proveedor externo) | ⬜ Fuera de alcance |
+
+F0–F12 son los nombres del plan de producto de la rama `feat/ui-neumorfismo`
+(2026-12-06).
 
 ## O. Riesgos
 
