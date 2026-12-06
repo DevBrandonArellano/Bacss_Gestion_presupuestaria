@@ -1,20 +1,17 @@
 import { redirect } from "next/navigation";
+import { ArrowUpCircle, Receipt } from "lucide-react";
 import { CreateExpenseForm } from "@/components/expenses/create-expense-form";
+import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TransactionRow } from "@/components/ui/transaction-row";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { expenseRepository } from "@/lib/data/repositories/expense-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-
-function formatMoney(amount: number): string {
-  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-// timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre
-// un dia antes: estas fechas son date-only, coercidas a medianoche UTC.
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date);
-}
+import { formatDate, formatMoney } from "@/lib/format";
 
 export default async function ExpensesPage() {
   const context = await getCurrentUserContext();
@@ -31,33 +28,51 @@ export default async function ExpensesPage() {
   const expenseCategories = categories
     .filter((c) => c.kind === "EXPENSE")
     .map((c) => ({ id: c.id, name: c.name, subcategories: c.subcategories.map((s) => ({ id: s.id, name: s.name })) }));
+  const total = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
-      <h1 className="text-2xl font-semibold">Gastos</h1>
+    <PageContainer>
+      <PageHeader title="Gastos" description="Registra y revisa en qué se va tu dinero." icon={<ArrowUpCircle />} />
 
       {accounts.length === 0 || expenseCategories.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <EmptyState icon={<Receipt />}>
           Primero crea al menos una cuenta y una categoría de gasto para poder registrar gastos.
-        </p>
+        </EmptyState>
       ) : (
         <CreateExpenseForm categories={expenseCategories} accounts={accounts} />
       )}
 
-      <ul className="flex flex-col gap-2">
-        {expenses.map((expense) => (
-          <li key={expense.id} className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-            <div>
-              <p className="font-medium">{expense.description}</p>
-              <p className="text-muted-foreground">
-                {formatDate(expense.date)} · {expense.category.name}
-                {expense.subcategory ? ` / ${expense.subcategory.name}` : ""} · {expense.account.name}
-              </p>
-            </div>
-            <span className="font-semibold">{formatMoney(Number(expense.amount))}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-0.5">
+            <CardTitle>Historial</CardTitle>
+            <CardDescription>
+              {expenses.length} {expenses.length === 1 ? "gasto" : "gastos"} · total {formatMoney(total)}
+            </CardDescription>
+          </div>
+        </CardHeader>
+        {expenses.length === 0 ? (
+          <EmptyState icon={<Receipt />}>Todavía no registras gastos.</EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {expenses.map((expense) => (
+              <TransactionRow
+                key={expense.id}
+                icon={<ArrowUpCircle />}
+                iconColor="var(--color-chart-2)"
+                title={expense.description}
+                meta={
+                  <>
+                    {formatDate(expense.date)} · {expense.category.name}
+                    {expense.subcategory ? ` / ${expense.subcategory.name}` : ""} · {expense.account.name}
+                  </>
+                }
+                amount={formatMoney(Number(expense.amount))}
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </PageContainer>
   );
 }

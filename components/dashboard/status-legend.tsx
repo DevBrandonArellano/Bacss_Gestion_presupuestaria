@@ -1,17 +1,12 @@
-const STATUS_ITEMS = [
-  { status: "NORMAL", label: "Normal", colorVar: "var(--color-status-good)" },
-  { status: "ATTENTION", label: "Atención", colorVar: "var(--color-status-warning)" },
-  { status: "RISK", label: "Riesgo", colorVar: "var(--color-status-serious)" },
-  { status: "EXCEEDED", label: "Excedido", colorVar: "var(--color-status-critical)" },
-];
+import { STATUS_META, STATUS_ORDER } from "@/components/dashboard/status";
 
 export function StatusLegend() {
   return (
-    <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-      {STATUS_ITEMS.map((item) => (
-        <span key={item.status} className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full" style={{ backgroundColor: item.colorVar }} aria-hidden />
-          {item.label}
+    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+      {STATUS_ORDER.map((status) => (
+        <span key={status} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 neu-inset-sm">
+          <span className="size-2.5 rounded-full" style={{ backgroundColor: STATUS_META[status].colorVar }} aria-hidden />
+          {STATUS_META[status].label}
         </span>
       ))}
     </div>

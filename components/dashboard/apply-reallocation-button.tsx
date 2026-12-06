@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ArrowRightLeft } from "lucide-react";
+import { useReallocationFeedback } from "@/components/dashboard/reallocation-feedback";
 import { Button } from "@/components/ui/button";
 import { applyReallocationAction, type ApplyReallocationState } from "@/lib/data/recommendations/actions";
 
@@ -17,27 +19,30 @@ export function ApplyReallocationButton({
   amountCents,
   amountLabel,
 }: ApplyReallocationButtonProps) {
-  const [state, formAction, isPending] = useActionState<ApplyReallocationState, FormData>(applyReallocationAction, {});
+  const { notifyApplied } = useReallocationFeedback();
+  const [state, formAction, isPending] = useActionState<ApplyReallocationState, FormData>(async (prev, formData) => {
+    const result = await applyReallocationAction(prev, formData);
+    // Se avisa al panel (que sobrevive a la revalidación) antes de que este
+    // ítem pueda desmontarse por el recálculo de recomendaciones (H18).
+    if (result.success) notifyApplied(amountLabel);
+    return result;
+  }, {});
   const [confirming, setConfirming] = useState(false);
 
-  if (state.success) {
-    return (
-      <p className="text-xs font-medium" style={{ color: "var(--color-status-good)" }}>
-        Redistribución aplicada.
-      </p>
-    );
-  }
+  // Si la sugerencia sigue existiendo tras aplicar, el aviso ya está en el panel.
+  if (state.success) return null;
 
   if (!confirming) {
     return (
-      <Button type="button" size="xs" variant="outline" onClick={() => setConfirming(true)}>
+      <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
+        <ArrowRightLeft aria-hidden />
         Aplicar redistribución
       </Button>
     );
   }
 
   return (
-    <form action={formAction} className="flex flex-col items-start gap-1.5">
+    <form action={formAction} className="flex flex-col items-start gap-2.5 rounded-2xl p-3.5 neu-inset-sm">
       <input type="hidden" name="fromAllocationId" value={fromAllocationId} />
       <input type="hidden" name="toAllocationId" value={toAllocationId} />
       <input type="hidden" name="amountCents" value={amountCents} />
@@ -46,10 +51,10 @@ export function ApplyReallocationButton({
         confirmación.
       </p>
       <div className="flex gap-2">
-        <Button type="submit" size="xs" disabled={isPending}>
+        <Button type="submit" size="sm" disabled={isPending}>
           {isPending ? "Aplicando…" : "Confirmar"}
         </Button>
-        <Button type="button" size="xs" variant="ghost" onClick={() => setConfirming(false)} disabled={isPending}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={isPending}>
           Cancelar
         </Button>
       </div>

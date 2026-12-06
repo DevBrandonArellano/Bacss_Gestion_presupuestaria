@@ -9,7 +9,7 @@
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="es">
-      <body style={{ margin: 0, fontFamily: "system-ui, sans-serif" }}>
+      <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", background: "#e6ebf2", color: "#1f2a3d" }}>
         <div
           style={{
             display: "flex",
@@ -23,18 +23,19 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           }}
         >
           <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Algo salió mal</h1>
-          <p style={{ maxWidth: "24rem", fontSize: "0.875rem", color: "#666" }}>
+          <p style={{ maxWidth: "24rem", fontSize: "0.875rem", color: "#556178" }}>
             No pudimos cargar la aplicación. Puede ser un problema temporal de conexión — intenta de nuevo.
           </p>
           <button
             type="button"
             onClick={reset}
             style={{
-              borderRadius: "0.5rem",
+              borderRadius: "0.875rem",
               border: "none",
-              background: "#111",
+              background: "#5b5bd6",
               color: "#fff",
-              padding: "0.5rem 1rem",
+              padding: "0.625rem 1.25rem",
+              boxShadow: "5px 5px 12px #b8c2d3, -5px -5px 12px #ffffff",
               fontSize: "0.875rem",
               cursor: "pointer",
             }}

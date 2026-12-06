@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
+import { ArrowDownCircle, ArrowUpCircle, CornerDownRight, Tags } from "lucide-react";
 import { CreateCategoryForm } from "@/components/categories/create-category-form";
 import { DeactivateCategoryButton } from "@/components/categories/deactivate-category-button";
+import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconBubble } from "@/components/ui/icon-bubble";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -16,53 +21,75 @@ export default async function CategoriesPage() {
   const incomeCategories = categories.filter((c) => c.kind === "INCOME");
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
-      <h1 className="text-2xl font-semibold">Categorías</h1>
+    <PageContainer>
+      <PageHeader title="Categorías" description="Organiza tus gastos e ingresos (con subcategorías)." icon={<Tags />} />
 
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Gastos</h2>
+      {/* Cada <section> tiene un único heading ("Gastos" / "Ingresos"): el E2E ubica la sección por él. */}
+      <section className="flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <IconBubble size="sm" color="var(--color-chart-2)">
+              <ArrowUpCircle />
+            </IconBubble>
+            <h2 className="text-lg font-bold tracking-tight">Gastos</h2>
+          </div>
           <CreateCategoryForm kind="EXPENSE" />
         </div>
-        <ul className="flex flex-col gap-3">
-          {expenseCategories.map((category) => (
-            <li key={category.id} className="rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">{category.name}</span>
-                <div className="flex items-center gap-2">
-                  <CreateCategoryForm kind="EXPENSE" parentCategoryId={category.id} />
-                  <DeactivateCategoryButton categoryId={category.id} />
+        {expenseCategories.length === 0 ? (
+          <EmptyState icon={<Tags />}>Sin categorías de gasto todavía.</EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {expenseCategories.map((category) => (
+              <li key={category.id} className="rounded-2xl p-4 neu-inset-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">{category.name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CreateCategoryForm kind="EXPENSE" parentCategoryId={category.id} />
+                    <DeactivateCategoryButton categoryId={category.id} />
+                  </div>
                 </div>
-              </div>
-              {category.subcategories.length > 0 ? (
-                <ul className="mt-2 flex flex-col gap-1.5 border-l border-border pl-4">
-                  {category.subcategories.map((sub) => (
-                    <li key={sub.id} className="flex items-center justify-between text-sm">
-                      <span>{sub.name}</span>
-                      <DeactivateCategoryButton categoryId={sub.id} />
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                {category.subcategories.length > 0 ? (
+                  <ul className="mt-3 flex flex-col gap-1.5 pl-2">
+                    {category.subcategories.map((sub) => (
+                      <li key={sub.id} className="flex items-center justify-between text-sm">
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <CornerDownRight className="size-3.5" aria-hidden />
+                          <span className="text-foreground">{sub.name}</span>
+                        </span>
+                        <DeactivateCategoryButton categoryId={sub.id} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Ingresos</h2>
+      <section className="flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <IconBubble size="sm" color="var(--color-status-good)">
+              <ArrowDownCircle />
+            </IconBubble>
+            <h2 className="text-lg font-bold tracking-tight">Ingresos</h2>
+          </div>
           <CreateCategoryForm kind="INCOME" />
         </div>
-        <ul className="flex flex-col gap-3">
-          {incomeCategories.map((category) => (
-            <li key={category.id} className="flex items-center justify-between rounded-lg border border-border p-3">
-              <span className="font-medium">{category.name}</span>
-              <DeactivateCategoryButton categoryId={category.id} />
-            </li>
-          ))}
-        </ul>
+        {incomeCategories.length === 0 ? (
+          <EmptyState icon={<Tags />}>Sin categorías de ingreso todavía.</EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {incomeCategories.map((category) => (
+              <li key={category.id} className="flex items-center justify-between rounded-2xl p-4 neu-inset-sm">
+                <span className="font-bold">{category.name}</span>
+                <DeactivateCategoryButton categoryId={category.id} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
-    </div>
+    </PageContainer>
   );
 }

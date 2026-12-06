@@ -1,20 +1,17 @@
 import { redirect } from "next/navigation";
+import { ArrowDownCircle, Banknote } from "lucide-react";
 import { CreateIncomeForm } from "@/components/incomes/create-income-form";
+import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TransactionRow } from "@/components/ui/transaction-row";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { incomeRepository } from "@/lib/data/repositories/income-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-
-function formatMoney(amount: number): string {
-  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-// timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre
-// un dia antes: estas fechas son date-only, coercidas a medianoche UTC.
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date);
-}
+import { formatDate, formatMoney } from "@/lib/format";
 
 export default async function IncomesPage() {
   const context = await getCurrentUserContext();
@@ -29,32 +26,51 @@ export default async function IncomesPage() {
   );
 
   const incomeCategories = categories.filter((c) => c.kind === "INCOME").map((c) => ({ id: c.id, name: c.name }));
+  const total = incomes.reduce((sum, i) => sum + Number(i.amount), 0);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
-      <h1 className="text-2xl font-semibold">Ingresos</h1>
+    <PageContainer>
+      <PageHeader title="Ingresos" description="Todo lo que entra a tus cuentas." icon={<ArrowDownCircle />} />
 
       {accounts.length === 0 || incomeCategories.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <EmptyState icon={<Banknote />}>
           Primero crea al menos una cuenta y una categoría de ingreso para poder registrar ingresos.
-        </p>
+        </EmptyState>
       ) : (
         <CreateIncomeForm categories={incomeCategories} accounts={accounts} />
       )}
 
-      <ul className="flex flex-col gap-2">
-        {incomes.map((income) => (
-          <li key={income.id} className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-            <div>
-              <p className="font-medium">{income.description}</p>
-              <p className="text-muted-foreground">
-                {formatDate(income.date)} · {income.category.name} · {income.account.name}
-              </p>
-            </div>
-            <span className="font-semibold">{formatMoney(Number(income.amount))}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-0.5">
+            <CardTitle>Historial</CardTitle>
+            <CardDescription>
+              {incomes.length} {incomes.length === 1 ? "ingreso" : "ingresos"} · total {formatMoney(total)}
+            </CardDescription>
+          </div>
+        </CardHeader>
+        {incomes.length === 0 ? (
+          <EmptyState icon={<Banknote />}>Todavía no registras ingresos.</EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {incomes.map((income) => (
+              <TransactionRow
+                key={income.id}
+                icon={<ArrowDownCircle />}
+                iconColor="var(--color-status-good)"
+                title={income.description}
+                meta={
+                  <>
+                    {formatDate(income.date)} · {income.category.name} · {income.account.name}
+                  </>
+                }
+                amount={formatMoney(Number(income.amount))}
+                amountColor="var(--color-status-good)"
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </PageContainer>
   );
 }

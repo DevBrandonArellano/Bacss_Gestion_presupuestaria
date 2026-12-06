@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
+import { FormHeading } from "@/components/ui/form-heading";
+import { PiggyBank } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { createBudgetAction, type BudgetActionState } from "@/lib/data/budgets/actions";
 
 interface CreateBudgetFormProps {
@@ -24,58 +27,59 @@ export function CreateBudgetForm({ categories }: CreateBudgetFormProps) {
   const [state, formAction, isPending] = useActionState(createBudgetAction, initialState);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4 rounded-lg border border-border p-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1.5">
+    <form action={formAction} className="flex flex-col gap-4 rounded-3xl p-5 neu-raised sm:p-6">
+      <FormHeading icon={<PiggyBank />} title="Nuevo presupuesto" description="Define el período, el total y cómo se reparte." />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="name">Nombre</Label>
           <Input id="name" name="name" placeholder="Agosto 2026" required />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="periodType">Período</Label>
-          <select
-            id="periodType"
-            name="periodType"
-            defaultValue="MONTHLY"
-            className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
+          <NativeSelect id="periodType" name="periodType" defaultValue="MONTHLY">
             {PERIOD_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="startDate">Fecha inicial</Label>
           <Input id="startDate" name="startDate" type="date" required />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="endDate">Fecha final</Label>
           <Input id="endDate" name="endDate" type="date" required />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="totalAmount">Presupuesto total</Label>
           <Input id="totalAmount" name="totalAmount" type="number" step="0.01" min="0" required />
         </div>
-        <div className="flex items-end gap-2 pb-1.5">
-          <input id="allowFlexible" name="allowFlexible" type="checkbox" className="size-4" />
+        <div className="flex items-end gap-3 pb-2.5">
+          <input
+            id="allowFlexible"
+            name="allowFlexible"
+            type="checkbox"
+            className="size-5 cursor-pointer rounded-md accent-primary"
+          />
           <Label htmlFor="allowFlexible">Permitir presupuesto flexible</Label>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">Asignación por categoría</span>
+      <div className="grid grid-cols-1 gap-x-8 gap-y-3 rounded-2xl p-4 neu-inset-sm md:grid-cols-2">
+        <span className="text-sm font-bold md:col-span-2">Asignación por categoría</span>
         {categories.map((category) => (
-          <div key={category.id} className="flex items-center gap-2">
+          <div key={category.id} className="flex items-center justify-between gap-2">
             <input type="hidden" name="categoryId" value={category.id} />
-            <span className="w-40 text-sm">{category.name}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{category.name}</span>
             <Input name="categoryAmount" type="number" step="0.01" min="0" defaultValue="0" className="max-w-[140px]" />
           </div>
         ))}
       </div>
 
       {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
-      <Button type="submit" disabled={isPending}>
+      <Button type="submit" size="lg" className="w-fit" disabled={isPending}>
         {isPending ? "Creando..." : "Crear presupuesto"}
       </Button>
     </form>

@@ -17,7 +17,7 @@ export function CredentialsForm({ action, submitLabel, pendingLabel }: Credentia
 
   if (state.pending) {
     return (
-      <p className="w-full max-w-sm rounded-lg border border-border p-4 text-sm text-muted-foreground">
+      <p className="w-full rounded-2xl p-4 text-sm leading-relaxed text-muted-foreground neu-inset-sm">
         Te enviamos un correo para confirmar tu cuenta. Revisa tu bandeja de entrada (y spam) y
         sigue el enlace para poder iniciar sesión.
       </p>
@@ -25,17 +25,17 @@ export function CredentialsForm({ action, submitLabel, pendingLabel }: Credentia
   }
 
   return (
-    <form action={formAction} className="flex w-full max-w-sm flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
+    <form action={formAction} className="flex w-full flex-col gap-5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="password">Contraseña</Label>
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
-      <Button type="submit" disabled={isPending}>
+      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
         {isPending ? pendingLabel : submitLabel}
       </Button>
     </form>

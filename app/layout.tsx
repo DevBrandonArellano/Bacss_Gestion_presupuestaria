@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { MainNav } from "@/components/layout/main-nav";
+import { AppShell } from "@/components/layout/app-shell";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Plus Jakarta Sans: geometría redondeada que acompaña el estilo neumórfico.
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
@@ -27,13 +28,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ThemeProvider>
-          {context ? <MainNav /> : null}
-          {children}
-        </ThemeProvider>
+        <ThemeProvider>{context ? <AppShell email={context.email}>{children}</AppShell> : children}</ThemeProvider>
       </body>
     </html>
   );

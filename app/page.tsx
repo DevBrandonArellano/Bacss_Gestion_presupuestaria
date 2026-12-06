@@ -1,20 +1,28 @@
 import { redirect } from "next/navigation";
+import { ArrowDownCircle, ArrowUpCircle, CalendarDays, LayoutDashboard, PiggyBank, Trophy, Wallet } from "lucide-react";
 import { AlertsPanel } from "@/components/dashboard/alerts-panel";
 import { BudgetVsSpentChart } from "@/components/dashboard/budget-vs-spent-chart";
+import { CategoryBreakdown } from "@/components/dashboard/category-breakdown";
 import { CategoryDistributionChart } from "@/components/dashboard/category-distribution-chart";
 import { RecommendationsPanel } from "@/components/dashboard/recommendations-panel";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { STATUS_META } from "@/components/dashboard/status";
 import { StatusLegend } from "@/components/dashboard/status-legend";
-import { Button } from "@/components/ui/button";
-import { signOut } from "@/lib/data/auth/actions";
+import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
 import { computeBudgetAlerts, computeBudgetRecommendations } from "@/lib/data/repositories/insights-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 import { displayPercent } from "@/lib/core/percent";
+import { formatDate, formatMoney } from "@/lib/format";
 
-function formatMoney(amount: number): string {
-  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function usageColor(percent: number): string {
+  if (percent >= 100) return STATUS_META.EXCEEDED.colorVar;
+  if (percent >= 85) return STATUS_META.RISK.colorVar;
+  if (percent >= 70) return STATUS_META.ATTENTION.colorVar;
+  return STATUS_META.NORMAL.colorVar;
 }
 
 export default async function DashboardPage() {
@@ -27,74 +35,136 @@ export default async function DashboardPage() {
 
   const alerts = computeBudgetAlerts(summary);
   const recommendations = computeBudgetRecommendations(summary);
+  const elapsedPercent = summary.totalDays > 0 ? (summary.elapsedDays / summary.totalDays) * 100 : 0;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">{context.email}</p>
-        </div>
-        <form action={signOut}>
-          <Button type="submit" variant="outline">
-            Cerrar sesión
-          </Button>
-        </form>
-      </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 sm:px-8 sm:py-8">
+      <PageHeader
+        title="Dashboard"
+        description="Tu resumen financiero del período activo."
+        icon={<LayoutDashboard />}
+      />
 
       {!summary.budget ? (
-        <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">
-          No hay un presupuesto activo para el período actual.{" "}
-          <a href="/presupuestos" className="font-medium text-primary underline-offset-4 hover:underline">
-            Crea uno
-          </a>{" "}
-          para ver tu resumen financiero.
-        </p>
+        <EmptyState icon={<PiggyBank />}>
+          <p>
+            No hay un presupuesto activo para el período actual.{" "}
+            <a href="/presupuestos" className="font-bold text-primary underline-offset-4 hover:underline">
+              Crea uno
+            </a>{" "}
+            para ver tu resumen financiero.
+          </p>
+        </EmptyState>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <StatCard label="Ingresos" value={formatMoney(summary.totalIncome)} />
-            <StatCard label="Gastos" value={formatMoney(summary.totalSpent)} />
-            <StatCard label="Disponible" value={formatMoney(summary.totalAvailable)} />
-            <StatCard label="Presupuesto utilizado" value={`${displayPercent(summary.percentBudgetUsed)}%`} />
+          <div className="flex flex-col gap-3 rounded-3xl p-5 neu-inset-sm sm:flex-row sm:items-center sm:gap-6">
+            <div className="flex items-center gap-3">
+              <CalendarDays className="size-5 text-primary" aria-hidden />
+              <div className="flex flex-col">
+                <span className="text-sm font-bold">{summary.budget.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatDate(summary.budget.startDate)} – {formatDate(summary.budget.endDate)}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-1 flex-col gap-1.5">
+              <div className="h-2.5 overflow-hidden rounded-full neu-inset-sm" aria-hidden>
+                <div className="h-full rounded-full neu-accent" style={{ width: `${Math.min(100, elapsedPercent)}%` }} />
+              </div>
+              <span className="text-xs text-muted-foreground">
+                Día {summary.elapsedDays} de {summary.totalDays} · quedan {summary.remainingDays} días
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <StatCard
+              label="Ingresos"
+              value={formatMoney(summary.totalIncome)}
+              icon={<ArrowDownCircle />}
+              color="var(--color-status-good)"
+            />
+            <StatCard
+              label="Gastos"
+              value={formatMoney(summary.totalSpent)}
+              icon={<ArrowUpCircle />}
+              color="var(--color-chart-2)"
+            />
+            <StatCard label="Disponible" value={formatMoney(summary.totalAvailable)} icon={<Wallet />} />
+            <StatCard
+              label="Presupuesto utilizado"
+              value={`${displayPercent(summary.percentBudgetUsed)}%`}
+              hint={`de ${formatMoney(summary.totalBudgeted)} presupuestados`}
+              progress={summary.percentBudgetUsed}
+              color={usageColor(summary.percentBudgetUsed)}
+            />
             <StatCard
               label="Categoría en mayor riesgo"
               value={summary.riskiestCategory?.categoryName ?? "—"}
               hint={summary.riskiestCategory ? `${displayPercent(summary.riskiestCategory.percentUsed)}% utilizado` : undefined}
+              progress={summary.riskiestCategory?.percentUsed ?? 0}
+              color={summary.riskiestCategory ? STATUS_META[summary.riskiestCategory.status].colorVar : undefined}
             />
             <StatCard
               label="Mayor ahorro"
               value={summary.mostSavedCategory?.categoryName ?? "—"}
               hint={summary.mostSavedCategory ? `${displayPercent(summary.mostSavedCategory.percentUsed)}% utilizado` : undefined}
+              icon={<Trophy />}
+              color="var(--color-status-good)"
             />
           </div>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-medium">Presupuesto vs. gasto</h2>
-            <BudgetVsSpentChart
-              data={summary.categories.map((c) => ({
-                categoryName: c.categoryName,
-                budgeted: c.budgeted,
-                spent: c.spent,
-              }))}
-            />
-          </section>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col gap-0.5">
+                  <CardTitle>Presupuesto vs. gasto</CardTitle>
+                  <CardDescription>Lo asignado frente a lo gastado en cada categoría.</CardDescription>
+                </div>
+              </CardHeader>
+              <BudgetVsSpentChart
+                data={summary.categories.map((c) => ({
+                  categoryName: c.categoryName,
+                  budgeted: c.budgeted,
+                  spent: c.spent,
+                }))}
+              />
+            </Card>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-medium">Gastos por categoría</h2>
-            <CategoryDistributionChart
-              data={summary.categories.map((c) => ({
-                categoryName: c.categoryName,
-                spent: c.spent,
-                status: c.status,
-              }))}
-            />
-            <StatusLegend />
-          </section>
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col gap-0.5">
+                  <CardTitle>Gastos por categoría</CardTitle>
+                  <CardDescription>Ordenado de mayor a menor, coloreado por estado.</CardDescription>
+                </div>
+              </CardHeader>
+              <CategoryDistributionChart
+                data={summary.categories.map((c) => ({
+                  categoryName: c.categoryName,
+                  spent: c.spent,
+                  status: c.status,
+                }))}
+              />
+              <div className="mt-3">
+                <StatusLegend />
+              </div>
+            </Card>
+          </div>
 
-          <AlertsPanel alerts={alerts} />
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col gap-0.5">
+                <CardTitle>Detalle por categoría</CardTitle>
+                <CardDescription>Cuánto de cada asignación ya se usó.</CardDescription>
+              </div>
+            </CardHeader>
+            <CategoryBreakdown categories={summary.categories} />
+          </Card>
 
-          <RecommendationsPanel recommendations={recommendations} />
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            <AlertsPanel alerts={alerts} />
+            <RecommendationsPanel recommendations={recommendations} />
+          </div>
         </>
       )}
     </div>

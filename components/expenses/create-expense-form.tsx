@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ArrowUpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FormHeading } from "@/components/ui/form-heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { createExpenseAction, type ActionState } from "@/lib/data/expenses/actions";
 
 interface CategoryOption {
@@ -31,44 +34,42 @@ const EXPENSE_TYPES = [
 
 const initialState: ActionState = {};
 
-const selectClassName =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
-
 export function CreateExpenseForm({ categories, accounts }: CreateExpenseFormProps) {
   const [state, formAction, isPending] = useActionState(createExpenseAction, initialState);
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const subcategories = categories.find((c) => c.id === categoryId)?.subcategories ?? [];
 
   return (
-    <form action={formAction} className="grid grid-cols-2 gap-3 rounded-lg border border-border p-4">
-      <div className="flex flex-col gap-1.5">
+    <form action={formAction} className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-3xl p-5 neu-raised sm:p-6">
+      <FormHeading icon={<ArrowUpCircle />} title="Nuevo gasto" description="Se descuenta de la categoría y la cuenta elegidas." />
+      <div className="flex flex-col gap-2">
         <Label htmlFor="description">Descripción</Label>
         <Input id="description" name="description" required />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="amount">Monto</Label>
         <Input id="amount" name="amount" type="number" step="0.01" min="0" required />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="date">Fecha</Label>
         <Input id="date" name="date" type="date" required />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="accountId">Cuenta</Label>
-        <select id="accountId" name="accountId" className={selectClassName} required>
+        <NativeSelect id="accountId" name="accountId" required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
               {account.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="categoryId">Categoría</Label>
-        <select
+        <NativeSelect
           id="categoryId"
           name="categoryId"
-          className={selectClassName}
+         
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
         >
@@ -77,32 +78,32 @@ export function CreateExpenseForm({ categories, accounts }: CreateExpenseFormPro
               {category.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="subcategoryId">Subcategoría (opcional)</Label>
-        <select id="subcategoryId" name="subcategoryId" className={selectClassName} disabled={subcategories.length === 0}>
+        <NativeSelect id="subcategoryId" name="subcategoryId" disabled={subcategories.length === 0}>
           <option value="">—</option>
           {subcategories.map((sub) => (
             <option key={sub.id} value={sub.id}>
               {sub.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="expenseType">Tipo</Label>
-        <select id="expenseType" name="expenseType" className={selectClassName}>
+        <NativeSelect id="expenseType" name="expenseType">
           {EXPENSE_TYPES.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
-      {state.error ? <p className="col-span-2 text-sm text-destructive">{state.error}</p> : null}
-      <Button type="submit" disabled={isPending} className="col-span-2 w-fit">
+      {state.error ? <p className="sm:col-span-2 text-sm text-destructive">{state.error}</p> : null}
+      <Button type="submit" disabled={isPending} className="w-fit sm:col-span-2" size="lg">
         {isPending ? "Registrando..." : "Registrar gasto"}
       </Button>
     </form>

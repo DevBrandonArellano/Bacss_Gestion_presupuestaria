@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCategoryAction, type CategoryActionState } from "@/lib/data/categories/actions";
@@ -22,10 +23,11 @@ export function CreateCategoryForm({ parentCategoryId = null, kind }: CreateCate
       <Input
         name="name"
         placeholder={parentCategoryId ? "Nueva subcategoría" : "Nueva categoría"}
-        className="h-8 max-w-[220px]"
+        className="h-9 max-w-[220px]"
         required
       />
       <Button type="submit" size="sm" variant="outline" disabled={isPending}>
+        <Plus aria-hidden />
         {isPending ? "Agregando..." : "Agregar"}
       </Button>
       {state.error ? <span className="text-xs text-destructive">{state.error}</span> : null}

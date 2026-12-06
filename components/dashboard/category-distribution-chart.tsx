@@ -1,17 +1,12 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AXIS_TICK, NEU_TOOLTIP_LABEL_STYLE, NEU_TOOLTIP_STYLE } from "@/components/dashboard/chart-tooltip-style";
+import { STATUS_META, type CategoryStatusKey } from "@/components/dashboard/status";
 
 interface CategoryDistributionChartProps {
-  data: { categoryName: string; spent: number; status: "NORMAL" | "ATTENTION" | "RISK" | "EXCEEDED" }[];
+  data: { categoryName: string; spent: number; status: CategoryStatusKey }[];
 }
-
-const STATUS_COLOR: Record<string, string> = {
-  NORMAL: "var(--color-status-good)",
-  ATTENTION: "var(--color-status-warning)",
-  RISK: "var(--color-status-serious)",
-  EXCEEDED: "var(--color-status-critical)",
-};
 
 function formatMoney(value: number): string {
   return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
@@ -23,35 +18,18 @@ export function CategoryDistributionChart({ data }: CategoryDistributionChartPro
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={sorted} layout="vertical" margin={{ top: 8, right: 24, left: 8, bottom: 0 }}>
-        <CartesianGrid horizontal={false} stroke="var(--color-border)" />
-        <XAxis
-          type="number"
-          tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
-          axisLine={false}
-          tickLine={false}
-          tickFormatter={formatMoney}
-        />
-        <YAxis
-          type="category"
-          dataKey="categoryName"
-          width={100}
-          tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
-          axisLine={{ stroke: "var(--color-border)" }}
-          tickLine={false}
-        />
+        <CartesianGrid horizontal={false} stroke="var(--color-border)" strokeDasharray="4 6" />
+        <XAxis type="number" tick={AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={formatMoney} />
+        <YAxis type="category" dataKey="categoryName" width={100} tick={AXIS_TICK} axisLine={false} tickLine={false} />
         <Tooltip
+          cursor={{ fill: "var(--color-muted)", opacity: 0.6 }}
           formatter={(value) => formatMoney(Number(value))}
-          contentStyle={{
-            background: "var(--color-popover)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 8,
-            fontSize: 12,
-          }}
-          labelStyle={{ color: "var(--color-foreground)" }}
+          contentStyle={NEU_TOOLTIP_STYLE}
+          labelStyle={NEU_TOOLTIP_LABEL_STYLE}
         />
-        <Bar dataKey="spent" name="Gastado" radius={[0, 4, 4, 0]} maxBarSize={20}>
+        <Bar dataKey="spent" name="Gastado" radius={[0, 6, 6, 0]} maxBarSize={18}>
           {sorted.map((entry) => (
-            <Cell key={entry.categoryName} fill={STATUS_COLOR[entry.status]} />
+            <Cell key={entry.categoryName} fill={STATUS_META[entry.status].colorVar} />
           ))}
         </Bar>
       </BarChart>
