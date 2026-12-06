@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Proyección a futuro** en Escenarios: mira cómo quedaría el saldo de tus
+  cuentas dentro de 3, 6, 9 o 12 meses, mes a mes, con un gráfico y una tabla.
+  Suma tus movimientos recurrentes en sus fechas y tu promedio de gastos e
+  ingresos de los últimos 90 días, y aplica los ajustes del escenario. Avisa
+  si el saldo pasaría a negativo y estima cuándo llegarías a cada meta.
+- **Selector de tema** Claro / Oscuro / Sistema en la barra superior; la
+  elección se recuerda.
+
 ### Changed
 - **Nueva apariencia "soft UI"**: toda la aplicación tiene un diseño más suave y
   moderno, con modo claro y oscuro, navegación con íconos y un dashboard más

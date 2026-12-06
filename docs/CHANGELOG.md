@@ -6,6 +6,19 @@
 
 ## 2026-12-06
 
+### F13 · Proyección multi-mes y selector de tema (rama `feat/ui-neumorfismo`)
+- Motor puro `lib/core/scenarios/forecast.ts`: ventanas de un mes desde hoy,
+  ocurrencias de reglas activas desde `nextRunDate` (con `nextOccurrenceAfter`),
+  pendientes en el mes 1, promedio variable de movimientos sin `recurringRuleId`
+  (90 días, o desde el primer movimiento; sin extrapolar menos de 30 días),
+  ajustes del escenario (ingreso y % repetidos, gasto extra puntual), saldo
+  mínimo, primer mes negativo e impacto en metas. Horizontes 3/6/9/12.
+- `forecastRepository.base` (solo lectura, acotado a la organización) y
+  `ForecastPanel` en `/escenarios` (en vivo con los ajustes; también sin permiso
+  de escritura o sin presupuesto) y en `/escenarios/[id]` (ajustes guardados).
+- Selector Claro/Oscuro/Sistema (`theme-toggle.tsx`) sin desajuste de hidratación.
+- Evidencia: 10 tests del motor, 2 de BD, E2E `forecast.spec.ts` y `theme.spec.ts`.
+
 ### Rediseño neumórfico y plan por fases (rama `feat/ui-neumorfismo`)
 - Rediseño "soft UI" de todas las páginas sobre primitivos nuevos (`Card`,
   `NativeSelect`, `EmptyState`, `TransactionRow`, `IconBubble`, `FormHeading`).

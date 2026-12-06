@@ -12,16 +12,23 @@ test.describe("Tema", () => {
     });
 
     await loginAs(page, "dashboardEmpty");
-    await page.getByRole("button", { name: "Cambiar tema" }).first().click();
+    // Hay un selector en la barra lateral (móvil) y otro en la cabecera (escritorio); se usa el visible.
+    const theme = page.getByRole("group", { name: "Tema" }).locator("visible=true");
+    await theme.getByRole("button", { name: "Oscuro" }).click();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(theme.getByRole("button", { name: "Oscuro" })).toHaveAttribute("aria-pressed", "true");
 
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(theme.getByRole("button", { name: "Oscuro" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     expect(errors.filter((text) => /hydrat|script tag/i.test(text))).toEqual([]);
 
-    // Dejar el tema como estaba para no afectar otras specs.
-    await page.getByRole("button", { name: "Cambiar tema" }).first().click();
+    // Claro explícito; Sistema vuelve al predeterminado (el navegador de prueba es claro).
+    await theme.getByRole("button", { name: "Claro" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await theme.getByRole("button", { name: "Sistema" }).click();
+    await expect(theme.getByRole("button", { name: "Sistema" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
   });
 });

@@ -43,6 +43,7 @@ commit `feat(fN)`.
 | F10 · Auditoría | ✅ Hecho | Categorías auditadas; test estático de cobertura (todo método que escribe audita o está exento con razón); migración `6_audit_log_index`; `/auditoria` con filtros, paginación y diff antes/después (permiso `audit:read`). E2E `audit.spec.ts` + Visor sin acceso en `organizations.spec.ts`. |
 | F11 · Seguridad | ✅ Hecho | Límites de login/registro como hooks de Better Auth (HTTP y Server Actions; solo fallos por cuenta; IP solo de proxy de confianza); migración `7_rate_limits`; CSP con nonce + Permissions-Policy/COOP; revisión de seguridad sin hallazgos ≥ 8; revisión de código con 7 hallazgos corregidos; gitleaks limpio. E2E `security.spec.ts`. |
 | F12 · Cierre | ✅ Hecho | Roadmap real en `docs/ARCHITECTURE.md` §N (sin referencia circular); §G/§I/§J/§L/§M al día; crons diarios en la documentación; entradas de `FUTURE_MAP.md` pedidas a A8 por HANDOFF (H30–H33); regresión completa en verde. |
+| F13 · Proyección multi-mes | ✅ Hecho | Motor puro `forecast.ts` (recurrentes por fecha + promedio variable 90 días + ajustes del escenario; horizontes 3/6/9/12; saldo mínimo, mes negativo, metas); `forecastRepository`; panel con gráfico y tabla en `/escenarios` y `/escenarios/[id]`. Selector de tema Claro/Oscuro/Sistema. E2E `forecast.spec.ts`, `theme.spec.ts`. |
 
 Reglas de F1 que conviene recordar:
 - Un presupuesto con redistribuciones aplicadas no se puede borrar (es historial auditado).

@@ -3,23 +3,28 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, FlaskConical, Trash2 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
+import { ForecastPanel } from "@/components/scenarios/forecast-panel";
 import { ScenarioTable } from "@/components/scenarios/scenario-table";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { RecordNotFoundError } from "@/lib/data/errors";
+import { forecastRepository } from "@/lib/data/repositories/forecast-repository";
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
 import { deleteScenarioAction } from "@/lib/data/scenarios/actions";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate } from "@/lib/format";
+import { formatDate, todayDateOnly } from "@/lib/format";
 
 export default async function ScenarioPage({ params }: PageProps<"/escenarios/[id]">) {
   const { id } = await params;
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const scenario = await withOrgContext(context.organizationId, (tx) => scenarioRepository.get(tx, context.organizationId, id)).catch(
+  const [scenario, forecastBase] = await withOrgContext(context.organizationId, async (tx) => [
+    await scenarioRepository.get(tx, context.organizationId, id),
+    await forecastRepository.base(tx, context.organizationId, todayDateOnly()),
+  ] as const).catch(
     (error: unknown) => {
       if (error instanceof RecordNotFoundError) notFound();
       throw error;
@@ -56,6 +61,8 @@ export default async function ScenarioPage({ params }: PageProps<"/escenarios/[i
           <p className="text-sm text-muted-foreground">Hoy no hay un presupuesto vigente para comparar.</p>
         )}
       </Card>
+
+      <ForecastPanel base={forecastBase} adjustments={scenario.adjustments} />
 
       {can(context.role, "scenarios:write") ? (
       <ConfirmActionButton action={deleteScenarioAction} id={scenario.id} variant="ghost" confirm="¿Borrar este escenario?" confirmLabel="Sí, borrar">

@@ -3,24 +3,28 @@ import { redirect } from "next/navigation";
 import { ChevronRight, FlaskConical } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
+import { ForecastPanel } from "@/components/scenarios/forecast-panel";
 import { ScenarioBuilder } from "@/components/scenarios/scenario-builder";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
 import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
+import { EMPTY_ADJUSTMENTS } from "@/lib/core/scenarios/simulate";
+import { forecastRepository } from "@/lib/data/repositories/forecast-repository";
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, todayDateOnly } from "@/lib/format";
 
 export default async function ScenariosPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canWrite = can(context.role, "scenarios:write");
 
-  const [base, scenarios] = await withOrgContext(context.organizationId, async (tx) => [
+  const [base, scenarios, forecastBase] = await withOrgContext(context.organizationId, async (tx) => [
     await scenarioRepository.currentBase(tx, context.organizationId),
     await scenarioRepository.list(tx, context.organizationId),
+    await forecastRepository.base(tx, context.organizationId, todayDateOnly()),
   ] as const);
 
   return (
@@ -30,12 +34,18 @@ export default async function ScenariosPage() {
         description={base ? `¿Qué pasa si…? Simula cambios sobre «${base.budgetName}» sin tocar tus datos.` : "¿Qué pasa si…? Simula cambios sobre tu presupuesto sin tocar tus datos."}
         icon={<FlaskConical />}
       />
-      {!canWrite ? (
-        <ReadOnlyNotice role={context.role} permission="scenarios:write" />
-      ) : base && base.categories.length > 0 ? (
-        <ScenarioBuilder base={base} />
+      {/* Sin permiso para guardar escenarios, o sin presupuesto vigente, la proyección se ve igual (sin ajustes). */}
+      {canWrite && base && base.categories.length > 0 ? (
+        <ScenarioBuilder base={base} forecastBase={forecastBase} />
       ) : (
-        <EmptyState icon={<FlaskConical />}>Crea un presupuesto vigente con categorías en Presupuestos para simular escenarios.</EmptyState>
+        <>
+          {!canWrite ? (
+            <ReadOnlyNotice role={context.role} permission="scenarios:write" />
+          ) : (
+            <EmptyState icon={<FlaskConical />}>Crea un presupuesto vigente con categorías en Presupuestos para simular escenarios.</EmptyState>
+          )}
+          <ForecastPanel base={forecastBase} adjustments={EMPTY_ADJUSTMENTS} />
+        </>
       )}
 
       <Card>

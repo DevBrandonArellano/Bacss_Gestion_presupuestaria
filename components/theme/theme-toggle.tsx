@@ -1,26 +1,50 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
+const OPTIONS: { value: "light" | "dark" | "system"; label: string; icon: LucideIcon }[] = [
+  { value: "light", label: "Claro", icon: Sun },
+  { value: "dark", label: "Oscuro", icon: Moon },
+  { value: "system", label: "Sistema", icon: Monitor },
+];
+
+const subscribe = () => () => {};
+
+/**
+ * Selector de tema Claro / Oscuro / Sistema (control segmentado, la opción
+ * activa queda hundida). El servidor no conoce el tema guardado: hasta montar
+ * en el cliente ninguna opción se marca, así el HTML del servidor y el primer
+ * render del cliente coinciden (sin error de hidratación).
+ */
 export function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const active = mounted ? (theme ?? "system") : null;
 
-  // El ícono se elige por CSS (`dark:` lo pone next-themes en <html> antes de
-  // hidratar), no por `resolvedTheme`: next-themes lo resuelve ya en el primer
-  // render del cliente y el servidor no lo conoce, así que elegirlo en JS
-  // rompe la hidratación cuando el tema guardado es oscuro.
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon-lg"
-      aria-label="Cambiar tema"
-      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-    >
-      <Sun className="hidden dark:block" aria-hidden />
-      <Moon className="dark:hidden" aria-hidden />
-    </Button>
+    <div role="group" aria-label="Tema" className="inline-flex items-center gap-1 rounded-full p-1 neu-inset-sm">
+      {OPTIONS.map(({ value, label, icon: Icon }) => {
+        const selected = active === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={selected}
+            title={label}
+            onClick={() => setTheme(value)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              selected ? "bg-background text-primary neu-raised-xs" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+            <span className="sr-only xl:not-sr-only">{label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

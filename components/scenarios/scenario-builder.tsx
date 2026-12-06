@@ -2,11 +2,13 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { FlaskConical } from "lucide-react";
+import { ForecastPanel } from "@/components/scenarios/forecast-panel";
 import { ScenarioTable } from "@/components/scenarios/scenario-table";
 import { Button } from "@/components/ui/button";
 import { FormHeading } from "@/components/ui/form-heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ForecastBase } from "@/lib/core/scenarios/forecast";
 import { simulateScenario, type ScenarioAdjustments, type ScenarioBase } from "@/lib/core/scenarios/simulate";
 import { createScenarioAction, type ActionState } from "@/lib/data/scenarios/actions";
 
@@ -19,7 +21,7 @@ function num(value: string): number {
 }
 
 /** Arma un escenario y muestra el resultado en vivo (el motor es puro: corre igual en el navegador y al guardar). */
-export function ScenarioBuilder({ base }: { base: ScenarioBase }) {
+export function ScenarioBuilder({ base, forecastBase }: { base: ScenarioBase; forecastBase: ForecastBase }) {
   const [state, formAction, isPending] = useActionState(createScenarioAction, initialState);
   const [income, setIncome] = useState("");
   const [rows, setRows] = useState<Record<string, { percent: string; extra: string }>>({});
@@ -90,6 +92,7 @@ export function ScenarioBuilder({ base }: { base: ScenarioBase }) {
       <section aria-label="Resultado del escenario">
         <ScenarioTable result={result} caption="Resultado del escenario" />
       </section>
+      <ForecastPanel base={forecastBase} adjustments={adjustments} />
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
