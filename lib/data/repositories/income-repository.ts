@@ -16,6 +16,8 @@ interface IncomeFields {
 export interface CreateIncomeInput extends IncomeFields {
   organizationId: string;
   createdById: string;
+  /** Regla recurrente que generó el ingreso, si aplica. */
+  recurringRuleId?: string | null;
 }
 
 export interface UpdateIncomeInput extends IncomeFields {
@@ -74,6 +76,7 @@ export const incomeRepository = {
         date: input.date,
         description: input.description,
         notes: input.notes ?? null,
+        recurringRuleId: input.recurringRuleId ?? null,
       },
     });
     await recordAudit(tx, {

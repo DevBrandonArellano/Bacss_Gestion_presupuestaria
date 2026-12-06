@@ -7,6 +7,7 @@ import {
   ArrowUpCircle,
   LayoutDashboard,
   PiggyBank,
+  Repeat,
   Tags,
   Target,
   Wallet,
@@ -21,6 +22,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/gastos", label: "Gastos", icon: ArrowUpCircle },
   { href: "/ingresos", label: "Ingresos", icon: ArrowDownCircle },
   { href: "/cuentas", label: "Cuentas", icon: Wallet },
+  { href: "/recurrentes", label: "Recurrentes", icon: Repeat },
   { href: "/metas", label: "Metas", icon: Target },
 ];
 

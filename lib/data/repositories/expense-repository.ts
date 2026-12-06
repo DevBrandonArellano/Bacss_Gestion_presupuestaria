@@ -18,6 +18,8 @@ interface ExpenseFields {
 export interface CreateExpenseInput extends ExpenseFields {
   organizationId: string;
   createdById: string;
+  /** Regla recurrente que generó el gasto, si aplica. */
+  recurringRuleId?: string | null;
 }
 
 export interface UpdateExpenseInput extends ExpenseFields {
@@ -83,6 +85,7 @@ export const expenseRepository = {
         description: input.description,
         expenseType: input.expenseType,
         notes: input.notes ?? null,
+        recurringRuleId: input.recurringRuleId ?? null,
       },
     });
 

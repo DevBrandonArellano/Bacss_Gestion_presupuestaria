@@ -48,6 +48,17 @@
   se promedia sobre la vida de la meta (1–3 meses) y existe el estado NEW.
 - Evidencia: 12 tests del motor, 5 de BD (incluye aislamiento entre
   organizaciones), E2E `goals.spec.ts`; suite 20/20.
+- F5: movimientos recurrentes. Migración `4_recurring_occurrences`
+  (`RecurringRule.startDate/createdById`; tabla `recurring_occurrences` con
+  unicidad (regla, fecha) y RLS). Motor `lib/core/recurring/schedule.ts`
+  (ocurrencia n = inicio + n períodos: fin de mes y bisiesto correctos; atrasos
+  limitados a 12). Cron `/api/cron/recurring` en `vercel.json`, idempotente vía
+  `createMany({ skipDuplicates })`; una referencia inválida (cuenta archivada)
+  deja la ocurrencia pendiente en vez de perderla. `isAuthorizedCronRequest`
+  compartido por ambos crons, con comparación de tiempo constante.
+- Evidencia: 7 tests del motor, 6 de BD (idempotencia, corrida concurrente,
+  pendientes, aislamiento), 2 del helper de cron, E2E `recurring.spec.ts`;
+  suite 21/21.
 
 ## 2026-12-04
 

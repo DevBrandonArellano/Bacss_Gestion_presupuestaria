@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isAuthorizedCronRequest } from "@/lib/data/cron/authorize";
 import { prisma } from "@/lib/data/prisma";
 import { syncBudgetAlerts } from "@/lib/data/repositories/alerts-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -22,10 +23,7 @@ import { createNotificationService } from "@/lib/data/notifications/create-notif
  * vez de quedar abierta.
  */
 export async function GET(request: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = request.headers.get("authorization");
-
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isAuthorizedCronRequest(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
 

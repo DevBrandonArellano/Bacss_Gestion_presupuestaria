@@ -18,6 +18,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Movimientos recurrentes**: registra una vez el arriendo, el sueldo o una
+  suscripción (semanal, mensual, trimestral o anual) y se generan solos en cada
+  fecha. Puedes elegir que se registren sin preguntar o que queden "por
+  confirmar", para revisar el monto (útil en facturas variables) u omitirlos.
+  Una regla del día 31 cae el último día en los meses más cortos.
 - **Metas de ahorro**: crea metas (fondo de emergencia, viaje…) con monto
   objetivo, fecha opcional y prioridad. Registra aportes y retiros; cada meta
   muestra cuánto llevas, cuánto aportar al mes para llegar a tiempo y, al ritmo
