@@ -19,13 +19,11 @@ export default async function ExpensesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const [categories, accounts, expenses] = await withOrgContext(context.organizationId, (tx) =>
-    Promise.all([
-      categoryRepository.listByOrganization(tx, context.organizationId),
-      accountRepository.listByOrganization(tx, context.organizationId),
-      expenseRepository.listByOrganization(tx, context.organizationId),
-    ]),
-  );
+  const [categories, accounts, expenses] = await withOrgContext(context.organizationId, async (tx) => [
+    await categoryRepository.listByOrganization(tx, context.organizationId),
+    await accountRepository.listOptions(tx, context.organizationId),
+    await expenseRepository.listByOrganization(tx, context.organizationId),
+  ] as const);
 
   const expenseCategories = categories
     .filter((c) => c.kind === "EXPENSE")

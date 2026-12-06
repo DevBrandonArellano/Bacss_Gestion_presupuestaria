@@ -151,16 +151,16 @@ export const budgetRepository = {
     // borrarla haría desaparecer esos gastos del seguimiento del presupuesto.
     const removable: string[] = [];
     for (const allocation of before.allocations.filter((a) => !desired.has(a.categoryId))) {
-      const [reallocations, spent] = await Promise.all([
-        tx.budgetReallocation.count({ where: { OR: [{ fromId: allocation.id }, { toId: allocation.id }] } }),
-        tx.expense.count({
-          where: {
-            organizationId: input.organizationId,
-            categoryId: allocation.categoryId,
-            date: { gte: input.startDate, lte: input.endDate },
-          },
-        }),
-      ]);
+      const reallocations = await tx.budgetReallocation.count({
+        where: { OR: [{ fromId: allocation.id }, { toId: allocation.id }] },
+      });
+      const spent = await tx.expense.count({
+        where: {
+          organizationId: input.organizationId,
+          categoryId: allocation.categoryId,
+          date: { gte: input.startDate, lte: input.endDate },
+        },
+      });
       if (reallocations > 0 || spent > 0) desired.set(allocation.categoryId, 0);
       else removable.push(allocation.id);
     }

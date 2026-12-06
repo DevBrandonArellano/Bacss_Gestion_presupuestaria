@@ -1,23 +1,19 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  ArrowRightLeft,
-  Banknote,
-  CreditCard,
-  Landmark,
-  LineChart,
-  PiggyBank,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-import { CreateAccountForm } from "@/components/accounts/create-account-form";
+import { ArchiveRestore, ArrowRightLeft, ChevronRight, Wallet } from "lucide-react";
+import { AccountForm } from "@/components/accounts/account-form";
+import { accountTypeMeta } from "@/components/accounts/account-meta";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { TransferForm } from "@/components/transfers/transfer-form";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconBubble } from "@/components/ui/icon-bubble";
 import { TransactionRow } from "@/components/ui/transaction-row";
+import { fromCents } from "@/lib/core/money";
+import { restoreAccountAction } from "@/lib/data/accounts/actions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
@@ -25,58 +21,105 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 import { deleteTransferAction } from "@/lib/data/transfers/actions";
 import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 
-const TYPE_META: Record<string, { label: string; icon: LucideIcon }> = {
-  BANK: { label: "Cuenta bancaria", icon: Landmark },
-  CASH: { label: "Efectivo", icon: Banknote },
-  CREDIT_CARD: { label: "Tarjeta de crédito", icon: CreditCard },
-  DEBIT_CARD: { label: "Tarjeta débito", icon: CreditCard },
-  SAVINGS: { label: "Cuenta de ahorro", icon: PiggyBank },
-  INVESTMENT: { label: "Inversión", icon: LineChart },
-  OTHER: { label: "Otro", icon: Wallet },
-};
-
 export default async function AccountsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const [accounts, transfers] = await withOrgContext(context.organizationId, (tx) =>
-    Promise.all([
-      accountRepository.listByOrganization(tx, context.organizationId),
-      transferRepository.listByOrganization(tx, context.organizationId),
-    ]),
-  );
+  const [allAccounts, transfers] = await withOrgContext(context.organizationId, async (tx) => [
+    await accountRepository.listWithBalances(tx, context.organizationId),
+    await transferRepository.listByOrganization(tx, context.organizationId),
+  ] as const);
+  const accounts = allAccounts.filter((a) => !a.isArchived);
+  const archived = allAccounts.filter((a) => a.isArchived);
+  // Solo campos planos para los formularios (Client Components no aceptan Decimal).
+  const accountOptions = accounts.map(({ id, name }) => ({ id, name }));
+  const total = accounts.reduce((sum, a) => sum + a.balance, 0);
 
   return (
     <PageContainer>
       <PageHeader title="Cuentas" description="Dónde vive tu dinero y cómo se mueve entre cuentas." icon={<Wallet />} />
-      <CreateAccountForm />
+      <AccountForm />
 
       {accounts.length === 0 ? (
         <EmptyState icon={<Wallet />}>Aún no tienes cuentas. Agrega la primera arriba.</EmptyState>
       ) : (
-        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((account) => {
-            const meta = TYPE_META[account.type] ?? TYPE_META.OTHER;
-            const Icon = meta.icon;
-            return (
-              <li key={account.id} className="flex items-center gap-4 rounded-3xl p-5 neu-raised">
-                <IconBubble>
-                  <Icon />
-                </IconBubble>
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate font-bold">{account.name}</span>
-                  <span className="text-xs text-muted-foreground">{meta.label}</span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <section className="flex flex-col gap-4" aria-labelledby="accounts-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="accounts-heading" className="text-xl font-extrabold tracking-tight">
+              Tus cuentas
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Saldo total:{" "}
+              <span data-testid="accounts-total" className="font-extrabold tabular-nums text-foreground">
+                {formatMoney(fromCents(total))}
+              </span>
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {accounts.map((account) => {
+              const meta = accountTypeMeta(account.type);
+              const Icon = meta.icon;
+              return (
+                <li key={account.id}>
+                  <Link
+                    href={`/cuentas/${account.id}`}
+                    className="group flex items-center gap-4 rounded-3xl p-5 neu-raised transition-shadow hover:neu-raised-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <IconBubble>
+                      <Icon />
+                    </IconBubble>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-bold">{account.name}</span>
+                      <span className="text-xs text-muted-foreground">{meta.label}</span>
+                      {account.credit ? (
+                        <span className="text-xs text-muted-foreground">
+                          Deuda {formatMoney(fromCents(account.credit.debt))}
+                          {account.credit.available !== null
+                            ? ` · disponible ${formatMoney(fromCents(account.credit.available))}`
+                            : ""}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span
+                      className="font-extrabold tabular-nums"
+                      style={account.balance < 0 ? { color: "var(--color-status-critical)" } : undefined}
+                    >
+                      {formatMoney(fromCents(account.balance))}
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
+
+      {archived.length > 0 ? (
+        <section className="flex flex-col gap-4" aria-labelledby="archived-heading">
+          <h2 id="archived-heading" className="text-xl font-extrabold tracking-tight">
+            Archivadas
+          </h2>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {archived.map((account) => (
+              <li key={account.id} className="flex items-center justify-between gap-3 rounded-3xl p-4 neu-inset-sm">
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate font-bold text-muted-foreground">{account.name}</span>
+                  <span className="text-xs text-muted-foreground">{accountTypeMeta(account.type).label}</span>
+                </div>
+                <ConfirmActionButton action={restoreAccountAction} id={account.id}>
+                  <ArchiveRestore aria-hidden /> Restaurar
+                </ConfirmActionButton>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-6">
         <h2 className="text-xl font-extrabold tracking-tight">Transferencias entre cuentas</h2>
         {accounts.length >= 2 ? (
-          <TransferForm accounts={accounts} />
+          <TransferForm accounts={accountOptions} />
         ) : (
           <EmptyState icon={<ArrowRightLeft />}>Necesitas al menos dos cuentas para registrar una transferencia.</EmptyState>
         )}
@@ -99,7 +142,7 @@ export default async function AccountsPage() {
                   edit={
                     accounts.length >= 2 ? (
                       <TransferForm
-                        accounts={accounts}
+                        accounts={accountOptions}
                         transfer={{
                           id: transfer.id,
                           fromAccountId: transfer.fromAccountId,

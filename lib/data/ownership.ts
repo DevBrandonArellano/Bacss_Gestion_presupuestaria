@@ -1,5 +1,5 @@
 import type { CategoryKind } from "@prisma/client";
-import { OwnershipError } from "@/lib/data/errors";
+import { BusinessRuleError, OwnershipError } from "@/lib/data/errors";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 /**
@@ -18,6 +18,23 @@ export async function assertAccountOwned(
   if (!account) throw new OwnershipError("La cuenta seleccionada no existe.");
   if (account.isArchived && !allowArchived) throw new OwnershipError("La cuenta seleccionada está archivada.");
   return account;
+}
+
+/**
+ * Un movimiento ya registrado en una cuenta archivada no se puede editar ni
+ * eliminar: la cuenta se archivó con saldo 0 y debe seguir así. Se llama con
+ * las cuentas del estado ANTERIOR del movimiento.
+ */
+export async function assertAccountsNotArchived(tx: TransactionClient, organizationId: string, accountIds: string[]) {
+  const archived = await tx.account.findFirst({
+    where: { id: { in: accountIds }, organizationId, isArchived: true },
+    select: { name: true },
+  });
+  if (archived) {
+    throw new BusinessRuleError(
+      `La cuenta "${archived.name}" está archivada: restáurala en Cuentas para modificar sus movimientos.`,
+    );
+  }
 }
 
 export async function assertCategoryOwned(

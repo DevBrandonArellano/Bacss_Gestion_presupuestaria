@@ -43,15 +43,14 @@ export class ReallocationExceedsAvailableError extends Error {
  */
 export const reallocationRepository = {
   async apply(tx: TransactionClient, input: ApplyReallocationInput) {
-    const [from, to] = await Promise.all([
-      tx.budget2CategoryAllocation.findFirst({
-        where: { id: input.fromAllocationId, budget: { organizationId: input.organizationId } },
-        include: { budget: { select: { startDate: true, endDate: true } } },
-      }),
-      tx.budget2CategoryAllocation.findFirst({
-        where: { id: input.toAllocationId, budget: { organizationId: input.organizationId } },
-      }),
-    ]);
+    // Secuencial: dentro de una transacción todo va por una sola conexión.
+    const from = await tx.budget2CategoryAllocation.findFirst({
+      where: { id: input.fromAllocationId, budget: { organizationId: input.organizationId } },
+      include: { budget: { select: { startDate: true, endDate: true } } },
+    });
+    const to = await tx.budget2CategoryAllocation.findFirst({
+      where: { id: input.toAllocationId, budget: { organizationId: input.organizationId } },
+    });
 
     if (!from || !to) throw new ReallocationNotFoundError();
     if (from.budgetId !== to.budgetId) throw new ReallocationCrossBudgetError();
@@ -80,16 +79,14 @@ export const reallocationRepository = {
 
     const toAmountCents = toCents(Number(to.amount));
 
-    const [updatedFrom, updatedTo] = await Promise.all([
-      tx.budget2CategoryAllocation.update({
-        where: { id: from.id },
-        data: { amount: fromCents(fromAmountCents - amountCents) },
-      }),
-      tx.budget2CategoryAllocation.update({
-        where: { id: to.id },
-        data: { amount: fromCents(toAmountCents + amountCents) },
-      }),
-    ]);
+    const updatedFrom = await tx.budget2CategoryAllocation.update({
+      where: { id: from.id },
+      data: { amount: fromCents(fromAmountCents - amountCents) },
+    });
+    const updatedTo = await tx.budget2CategoryAllocation.update({
+      where: { id: to.id },
+      data: { amount: fromCents(toAmountCents + amountCents) },
+    });
 
     const reallocation = await tx.budgetReallocation.create({
       data: {

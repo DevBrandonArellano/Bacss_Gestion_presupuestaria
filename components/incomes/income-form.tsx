@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import { ArrowDownCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEditableItem } from "@/components/ui/editable-item";
@@ -29,6 +29,8 @@ interface IncomeFormProps {
 const initialState: ActionState = {};
 
 export function IncomeForm({ categories, accounts, income }: IncomeFormProps) {
+  // Valores congelados al montar: la revalidación tras guardar no debe cambiar los defaultValue.
+  const [initial] = useState(income);
   const isEdit = Boolean(income);
   const [state, formAction, isPending] = useActionState(isEdit ? updateIncomeAction : createIncomeAction, initialState);
   const { close } = useEditableItem();
@@ -49,25 +51,25 @@ export function IncomeForm({ categories, accounts, income }: IncomeFormProps) {
       }
     >
       {isEdit ? (
-        <input type="hidden" name="id" value={income!.id} />
+        <input type="hidden" name="id" value={initial!.id} />
       ) : (
         <FormHeading icon={<ArrowDownCircle />} title="Nuevo ingreso" description="Suma al disponible del período." />
       )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("description")}>Descripción</Label>
-        <Input id={fid("description")} name="description" defaultValue={income?.description} required />
+        <Input id={fid("description")} name="description" defaultValue={initial?.description} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("amount")}>Monto</Label>
-        <Input id={fid("amount")} name="amount" type="number" step="0.01" min="0" defaultValue={income?.amount} required />
+        <Input id={fid("amount")} name="amount" type="number" step="0.01" min="0" defaultValue={initial?.amount} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("date")}>Fecha</Label>
-        <Input id={fid("date")} name="date" type="date" defaultValue={income?.date} required />
+        <Input id={fid("date")} name="date" type="date" defaultValue={initial?.date} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("accountId")}>Cuenta</Label>
-        <NativeSelect id={fid("accountId")} name="accountId" defaultValue={income?.accountId} required>
+        <NativeSelect id={fid("accountId")} name="accountId" defaultValue={initial?.accountId} required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
               {account.name}
@@ -77,7 +79,7 @@ export function IncomeForm({ categories, accounts, income }: IncomeFormProps) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("categoryId")}>Categoría</Label>
-        <NativeSelect id={fid("categoryId")} name="categoryId" defaultValue={income?.categoryId} required>
+        <NativeSelect id={fid("categoryId")} name="categoryId" defaultValue={initial?.categoryId} required>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
               {category.name}

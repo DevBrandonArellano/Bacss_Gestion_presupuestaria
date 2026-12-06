@@ -1,7 +1,7 @@
 import type { Expense, ExpenseType } from "@prisma/client";
 import { recordAudit } from "@/lib/data/audit";
 import { RecordNotFoundError } from "@/lib/data/errors";
-import { assertAccountOwned, assertCategoryOwned, assertSubcategoryOf } from "@/lib/data/ownership";
+import { assertAccountOwned, assertAccountsNotArchived, assertCategoryOwned, assertSubcategoryOf } from "@/lib/data/ownership";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 interface ExpenseFields {
@@ -99,6 +99,7 @@ export const expenseRepository = {
 
   async update(tx: TransactionClient, input: UpdateExpenseInput) {
     const before = await findOwned(tx, input.organizationId, input.id);
+    await assertAccountsNotArchived(tx, input.organizationId, [before.accountId]);
     await validateReferences(tx, input.organizationId, input);
 
     const expense = await tx.expense.update({
@@ -129,6 +130,7 @@ export const expenseRepository = {
 
   async delete(tx: TransactionClient, input: DeleteExpenseInput) {
     const before = await findOwned(tx, input.organizationId, input.id);
+    await assertAccountsNotArchived(tx, input.organizationId, [before.accountId]);
     await tx.expense.delete({ where: { id: before.id } });
     await recordAudit(tx, {
       organizationId: input.organizationId,

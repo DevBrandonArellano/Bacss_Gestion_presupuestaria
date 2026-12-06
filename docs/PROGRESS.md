@@ -32,13 +32,25 @@ commit `feat(fN)`.
 | UI · Rediseño neumórfico | ✅ Hecho | Commit `07778a7`; E2E 12/12. |
 | F0 · Base común | ✅ Hecho | `lib/data/audit.ts` (`recordAudit`), formateadores únicos en `lib/format.ts` con test. |
 | F1 · Editar y borrar | ✅ Hecho | Repositorios de gastos, ingresos, transferencias y presupuestos con `update`/`delete` auditados y verificación de propiedad (`lib/data/ownership.ts`); tests de BD `movements-repository.test.ts` (7) y `budget-repository.test.ts` (6), incluido el aislamiento entre organizaciones. UI: `components/ui/editable-item.tsx` (edición en línea y borrado en dos pasos). E2E nuevo `e2e/tests/movements-edit.spec.ts` (2 tests); suite 14/14. |
-| F2 · Saldos por cuenta y archivado | ⬜ Siguiente | Archivar cuentas se movió aquí desde F1 porque exige saldo 0. |
-| F3–F12 | ⬜ Pendiente | Notificaciones, metas, recurrentes, importación CSV, escenarios, reportes, modo empresa, auditoría, seguridad, cierre. |
+| F2 · Saldos por cuenta y archivado | ✅ Hecho | Migración `2_account_opening_balance` (`Account.openingBalance`). Motor puro `lib/core/account-balance.ts` (10 tests: saldo, deuda/cupo de tarjeta, libro mayor con saldo corrido). `accountRepository`: saldos con 4 consultas agregadas, libro mayor, crear/editar/archivar/restaurar auditados; 6 tests de BD (incluye aislamiento). Rutas: `/cuentas` con saldos y "Archivadas", `/cuentas/[id]` (libro mayor paginado), tarjeta "Saldo en cuentas" en el dashboard. E2E `accounts-balance.spec.ts` (2) y `theme.spec.ts` (1); suite 17/17. |
+| F3 · Notificaciones | ⬜ Siguiente | Campana, bandeja y preferencias. |
+| F4–F12 | ⬜ Pendiente | Metas, recurrentes, importación CSV, escenarios, reportes, modo empresa, auditoría, seguridad, cierre. |
 
 Reglas de F1 que conviene recordar:
 - Un presupuesto con redistribuciones aplicadas no se puede borrar (es historial auditado).
 - Al editar, una categoría que se deja en $0 se quita; si ya tiene gastos en el período
   o redistribuciones, se conserva en $0. Cada cambio de monto queda en `BudgetVersion`.
+- Una cuenta se archiva solo con saldo $0.00, y mientras esté archivada sus
+  movimientos no se crean, editan ni eliminan (así el saldo sigue en 0).
+- En tarjetas de crédito el saldo negativo es deuda: el formulario pide "Deuda
+  inicial" en positivo y la guarda como saldo negativo.
+- Los datos que viajan a Client Components deben ser planos (sin `Decimal`):
+  usar `accountRepository.listOptions` para selectores.
+- Dentro de `withOrgContext` no usar `Promise.all`: la transacción tiene una sola
+  conexión y pg@9 lo prohibirá. **Pendiente externo**: Prisma 7.9 todavía resuelve
+  los `include` en paralelo dentro de la transacción y dispara esa deprecación de
+  `pg`; no es código nuestro. Revisar al actualizar Prisma (o evaluar
+  `relationJoins`).
 - Las Server Actions muestran solo mensajes de dominio (`lib/data/errors.ts`); cualquier
   otro error se registra en el servidor y se responde con un mensaje genérico
   (`lib/data/action-result.ts`).

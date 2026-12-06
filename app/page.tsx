@@ -1,5 +1,16 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, CalendarDays, LayoutDashboard, PiggyBank, Trophy, Wallet } from "lucide-react";
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  CalendarDays,
+  ChevronRight,
+  Landmark,
+  LayoutDashboard,
+  PiggyBank,
+  Trophy,
+  Wallet,
+} from "lucide-react";
 import { AlertsPanel } from "@/components/dashboard/alerts-panel";
 import { BudgetVsSpentChart } from "@/components/dashboard/budget-vs-spent-chart";
 import { CategoryBreakdown } from "@/components/dashboard/category-breakdown";
@@ -14,8 +25,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
 import { computeBudgetAlerts, computeBudgetRecommendations } from "@/lib/data/repositories/insights-repository";
-import { withOrgContext } from "@/lib/data/with-org-context";
+import { fromCents } from "@/lib/core/money";
 import { displayPercent } from "@/lib/core/percent";
+import { accountRepository } from "@/lib/data/repositories/account-repository";
+import { withOrgContext } from "@/lib/data/with-org-context";
 import { formatDate, formatMoney } from "@/lib/format";
 
 function usageColor(percent: number): string {
@@ -29,9 +42,12 @@ export default async function DashboardPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const summary = await withOrgContext(context.organizationId, (tx) =>
-    getDashboardSummary(tx, context.organizationId),
-  );
+  const [summary, accounts] = await withOrgContext(context.organizationId, async (tx) => [
+    await getDashboardSummary(tx, context.organizationId),
+    await accountRepository.listWithBalances(tx, context.organizationId),
+  ] as const);
+  const activeAccounts = accounts.filter((a) => !a.isArchived);
+  const totalBalance = activeAccounts.reduce((sum, a) => sum + a.balance, 0);
 
   const alerts = computeBudgetAlerts(summary);
   const recommendations = computeBudgetRecommendations(summary);
@@ -44,6 +60,29 @@ export default async function DashboardPage() {
         description="Tu resumen financiero del período activo."
         icon={<LayoutDashboard />}
       />
+
+      {activeAccounts.length > 0 ? (
+        <Link
+          href="/cuentas"
+          className="group flex items-center gap-4 rounded-3xl p-5 neu-raised transition-shadow hover:neu-raised-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Landmark className="size-5 text-primary" aria-hidden />
+          <div className="flex flex-1 flex-col">
+            <span className="text-sm font-semibold text-muted-foreground">Saldo en cuentas</span>
+            <span className="text-xs text-muted-foreground">
+              {activeAccounts.length === 1 ? "1 cuenta activa" : `${activeAccounts.length} cuentas activas`}
+            </span>
+          </div>
+          <span
+            data-testid="dashboard-total-balance"
+            className="text-2xl font-extrabold tabular-nums"
+            style={totalBalance < 0 ? { color: "var(--color-status-critical)" } : undefined}
+          >
+            {formatMoney(fromCents(totalBalance))}
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </Link>
+      ) : null}
 
       {!summary.budget ? (
         <EmptyState icon={<PiggyBank />}>

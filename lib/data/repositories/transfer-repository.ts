@@ -1,7 +1,7 @@
 import type { Transfer } from "@prisma/client";
 import { recordAudit } from "@/lib/data/audit";
 import { BusinessRuleError, RecordNotFoundError } from "@/lib/data/errors";
-import { assertAccountOwned } from "@/lib/data/ownership";
+import { assertAccountOwned, assertAccountsNotArchived } from "@/lib/data/ownership";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 interface TransferFields {
@@ -88,6 +88,7 @@ export const transferRepository = {
 
   async update(tx: TransactionClient, input: UpdateTransferInput) {
     const before = await findOwned(tx, input.organizationId, input.id);
+    await assertAccountsNotArchived(tx, input.organizationId, [before.fromAccountId, before.toAccountId]);
     await validateReferences(tx, input.organizationId, input);
     const transfer = await tx.transfer.update({
       where: { id: before.id },
@@ -113,6 +114,7 @@ export const transferRepository = {
 
   async delete(tx: TransactionClient, input: DeleteTransferInput) {
     const before = await findOwned(tx, input.organizationId, input.id);
+    await assertAccountsNotArchived(tx, input.organizationId, [before.fromAccountId, before.toAccountId]);
     await tx.transfer.delete({ where: { id: before.id } });
     await recordAudit(tx, {
       organizationId: input.organizationId,

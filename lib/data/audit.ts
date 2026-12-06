@@ -19,6 +19,10 @@ export const AUDIT_ACTIONS = [
   "BUDGET_CREATED",
   "BUDGET_UPDATED",
   "BUDGET_DELETED",
+  "ACCOUNT_CREATED",
+  "ACCOUNT_UPDATED",
+  "ACCOUNT_ARCHIVED",
+  "ACCOUNT_RESTORED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

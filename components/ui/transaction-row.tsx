@@ -9,6 +9,7 @@ export function TransactionRow({
   meta,
   amount,
   amountColor,
+  amountMeta,
 }: {
   icon: React.ReactNode;
   iconColor?: string;
@@ -16,6 +17,8 @@ export function TransactionRow({
   meta: React.ReactNode;
   amount: string;
   amountColor?: string;
+  /** Texto pequeño bajo el monto (p. ej. el saldo corrido). */
+  amountMeta?: React.ReactNode;
 }) {
   return (
     <div className="flex items-center gap-4 rounded-2xl p-2.5 text-sm">
@@ -26,9 +29,12 @@ export function TransactionRow({
         <p className="truncate font-bold">{title}</p>
         <p className="truncate text-xs text-muted-foreground">{meta}</p>
       </div>
-      <span className="font-extrabold tabular-nums" style={amountColor ? { color: amountColor } : undefined}>
-        {amount}
-      </span>
+      <div className="flex shrink-0 flex-col items-end">
+        <span className="font-extrabold tabular-nums" style={amountColor ? { color: amountColor } : undefined}>
+          {amount}
+        </span>
+        {amountMeta ? <span className="text-xs tabular-nums text-muted-foreground">{amountMeta}</span> : null}
+      </div>
     </div>
   );
 }

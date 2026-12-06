@@ -175,6 +175,7 @@ model Account {
   creditLimit    Decimal?    @db.Decimal(14, 2) // solo CREDIT_CARD
   statementDay   Int? // día de corte
   dueDay         Int? // día de pago
+  openingBalance Decimal     @default(0) @db.Decimal(14, 2) // saldo al abrir la cuenta; en tarjetas, negativo = deuda
   isArchived     Boolean     @default(false)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt

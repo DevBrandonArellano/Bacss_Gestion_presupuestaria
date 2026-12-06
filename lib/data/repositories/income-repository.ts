@@ -1,7 +1,7 @@
 import type { Income } from "@prisma/client";
 import { recordAudit } from "@/lib/data/audit";
 import { RecordNotFoundError } from "@/lib/data/errors";
-import { assertAccountOwned, assertCategoryOwned } from "@/lib/data/ownership";
+import { assertAccountOwned, assertAccountsNotArchived, assertCategoryOwned } from "@/lib/data/ownership";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 interface IncomeFields {
@@ -89,6 +89,7 @@ export const incomeRepository = {
 
   async update(tx: TransactionClient, input: UpdateIncomeInput) {
     const before = await findOwned(tx, input.organizationId, input.id);
+    await assertAccountsNotArchived(tx, input.organizationId, [before.accountId]);
     await validateReferences(tx, input.organizationId, input);
     const income = await tx.income.update({
       where: { id: before.id },
@@ -115,6 +116,7 @@ export const incomeRepository = {
 
   async delete(tx: TransactionClient, input: DeleteIncomeInput) {
     const before = await findOwned(tx, input.organizationId, input.id);
+    await assertAccountsNotArchived(tx, input.organizationId, [before.accountId]);
     await tx.income.delete({ where: { id: before.id } });
     await recordAudit(tx, {
       organizationId: input.organizationId,

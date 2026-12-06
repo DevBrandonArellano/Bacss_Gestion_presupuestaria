@@ -19,13 +19,11 @@ export default async function IncomesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const [categories, accounts, incomes] = await withOrgContext(context.organizationId, (tx) =>
-    Promise.all([
-      categoryRepository.listByOrganization(tx, context.organizationId),
-      accountRepository.listByOrganization(tx, context.organizationId),
-      incomeRepository.listByOrganization(tx, context.organizationId),
-    ]),
-  );
+  const [categories, accounts, incomes] = await withOrgContext(context.organizationId, async (tx) => [
+    await categoryRepository.listByOrganization(tx, context.organizationId),
+    await accountRepository.listOptions(tx, context.organizationId),
+    await incomeRepository.listByOrganization(tx, context.organizationId),
+  ] as const);
 
   const incomeCategories = categories.filter((c) => c.kind === "INCOME").map((c) => ({ id: c.id, name: c.name }));
   const total = incomes.reduce((sum, i) => sum + Number(i.amount), 0);

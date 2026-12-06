@@ -1,11 +1,18 @@
-/** Formato de dinero de la UI: `$1,234.56` (igual al que ya usaban las páginas). */
+function withSign(formatted: string, negative: boolean): string {
+  return negative ? `-$${formatted}` : `$${formatted}`;
+}
+
+/** Formato de dinero de la UI: `$1,234.56`; negativos como `-$300.00`. */
 export function formatMoney(amount: number): string {
-  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatted = Math.abs(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Un monto que redondea a 0.00 no lleva signo.
+  return withSign(formatted, amount < 0 && formatted !== "0.00");
 }
 
 /** Formato compacto sin decimales para ejes y tooltips de gráficos: `$1,235`. */
 export function formatMoneyShort(amount: number): string {
-  return `$${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  const formatted = Math.abs(amount).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return withSign(formatted, amount < 0 && formatted !== "0");
 }
 
 // timeZone: "UTC" evita que un servidor en timezone negativo (America/*) muestre

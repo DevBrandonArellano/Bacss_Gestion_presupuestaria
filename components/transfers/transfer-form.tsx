@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEditableItem } from "@/components/ui/editable-item";
@@ -27,6 +27,8 @@ interface TransferFormProps {
 const initialState: ActionState = {};
 
 export function TransferForm({ accounts, transfer }: TransferFormProps) {
+  // Valores congelados al montar: la revalidación tras guardar no debe cambiar los defaultValue.
+  const [initial] = useState(transfer);
   const isEdit = Boolean(transfer);
   const [state, formAction, isPending] = useActionState(isEdit ? updateTransferAction : createTransferAction, initialState);
   const { close } = useEditableItem();
@@ -47,7 +49,7 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
       }
     >
       {isEdit ? (
-        <input type="hidden" name="id" value={transfer!.id} />
+        <input type="hidden" name="id" value={initial!.id} />
       ) : (
         <FormHeading
           icon={<ArrowRightLeft />}
@@ -57,7 +59,7 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
       )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("fromAccountId")}>Desde</Label>
-        <NativeSelect id={fid("fromAccountId")} name="fromAccountId" defaultValue={transfer?.fromAccountId} required>
+        <NativeSelect id={fid("fromAccountId")} name="fromAccountId" defaultValue={initial?.fromAccountId} required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
               {account.name}
@@ -70,7 +72,7 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
         <NativeSelect
           id={fid("toAccountId")}
           name="toAccountId"
-          defaultValue={transfer?.toAccountId ?? accounts[1]?.id}
+          defaultValue={initial?.toAccountId ?? accounts[1]?.id}
           required
         >
           {accounts.map((account) => (
@@ -82,11 +84,11 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("amount")}>Monto</Label>
-        <Input id={fid("amount")} name="amount" type="number" step="0.01" min="0" defaultValue={transfer?.amount} required />
+        <Input id={fid("amount")} name="amount" type="number" step="0.01" min="0" defaultValue={initial?.amount} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("date")}>Fecha</Label>
-        <Input id={fid("date")} name="date" type="date" defaultValue={transfer?.date} required />
+        <Input id={fid("date")} name="date" type="date" defaultValue={initial?.date} required />
       </div>
       {state.error ? <p className="text-sm text-destructive sm:col-span-2">{state.error}</p> : null}
       <Button type="submit" disabled={isPending} className="w-fit sm:col-span-2" size="lg">

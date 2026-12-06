@@ -50,9 +50,11 @@ const EXPENSE_TYPES = [
 const initialState: ActionState = {};
 
 export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps) {
+  // Valores congelados al montar: la revalidación tras guardar no debe cambiar los defaultValue.
+  const [initial] = useState(expense);
   const isEdit = Boolean(expense);
   const [state, formAction, isPending] = useActionState(isEdit ? updateExpenseAction : createExpenseAction, initialState);
-  const [categoryId, setCategoryId] = useState(expense?.categoryId ?? categories[0]?.id ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? categories[0]?.id ?? "");
   const subcategories = categories.find((c) => c.id === categoryId)?.subcategories ?? [];
   const { close } = useEditableItem();
   const uid = useId();
@@ -72,7 +74,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
       }
     >
       {isEdit ? (
-        <input type="hidden" name="id" value={expense!.id} />
+        <input type="hidden" name="id" value={initial!.id} />
       ) : (
         <FormHeading
           icon={<ArrowUpCircle />}
@@ -82,7 +84,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
       )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("description")}>Descripción</Label>
-        <Input id={fid("description")} name="description" defaultValue={expense?.description} required />
+        <Input id={fid("description")} name="description" defaultValue={initial?.description} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("amount")}>Monto</Label>
@@ -92,17 +94,17 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
           type="number"
           step="0.01"
           min="0"
-          defaultValue={expense?.amount}
+          defaultValue={initial?.amount}
           required
         />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("date")}>Fecha</Label>
-        <Input id={fid("date")} name="date" type="date" defaultValue={expense?.date} required />
+        <Input id={fid("date")} name="date" type="date" defaultValue={initial?.date} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("accountId")}>Cuenta</Label>
-        <NativeSelect id={fid("accountId")} name="accountId" defaultValue={expense?.accountId} required>
+        <NativeSelect id={fid("accountId")} name="accountId" defaultValue={initial?.accountId} required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
               {account.name}
@@ -132,7 +134,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
           key={categoryId}
           id={fid("subcategoryId")}
           name="subcategoryId"
-          defaultValue={expense?.categoryId === categoryId ? (expense?.subcategoryId ?? "") : ""}
+          defaultValue={initial?.categoryId === categoryId ? (initial?.subcategoryId ?? "") : ""}
           disabled={subcategories.length === 0}
         >
           <option value="">—</option>
@@ -145,7 +147,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("expenseType")}>Tipo</Label>
-        <NativeSelect id={fid("expenseType")} name="expenseType" defaultValue={expense?.expenseType ?? "VARIABLE"}>
+        <NativeSelect id={fid("expenseType")} name="expenseType" defaultValue={initial?.expenseType ?? "VARIABLE"}>
           {EXPENSE_TYPES.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

@@ -17,6 +17,18 @@
 - Corregido: `createIncomeAction` no capturaba errores (una excepción rompía la
   página) y las acciones devolvían mensajes internos de Prisma al usuario.
 - Evidencia: 13 tests de BD nuevos, E2E 14/14 (2 nuevos), bucle completo en verde.
+- F2: saldos por cuenta (migración `2_account_opening_balance`, motor puro
+  `account-balance.ts`), libro mayor `/cuentas/[id]`, archivar/restaurar con saldo
+  0 y movimientos congelados, saldo total en el dashboard.
+- Bugs encontrados por un chequeo nuevo del log del servidor E2E (el bucle ahora
+  falla si aparecen): se pasaban `Decimal` de Prisma a Client Components; los
+  formularios de edición cambiaban sus `defaultValue` al revalidar (aviso de Base
+  UI); el botón de tema rompía la hidratación con el tema oscuro guardado (venía de
+  `main`); `Promise.all` dentro de transacciones (deprecado en pg@9). Además,
+  `formatMoney` mostraba `$-300.00`.
+- Pendiente externo documentado en PROGRESS: Prisma 7.9 resuelve `include` en
+  paralelo dentro de la transacción (misma deprecación de pg).
+- Evidencia: 6 tests de BD y 10 del motor nuevos; E2E 17/17 (3 nuevos).
 
 ## 2026-12-04
 

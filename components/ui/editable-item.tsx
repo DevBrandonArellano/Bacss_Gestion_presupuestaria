@@ -15,6 +15,9 @@ interface EditableItemContextValue {
 
 const EditableItemContext = createContext<EditableItemContextValue | null>(null);
 
+/** Para formularios de edición fuera de una fila: `close` se llama al guardar con éxito. */
+export const EditableItemProvider = EditableItemContext.Provider;
+
 export function useEditableItem(): EditableItemContextValue {
   return useContext(EditableItemContext) ?? { close: () => {} };
 }

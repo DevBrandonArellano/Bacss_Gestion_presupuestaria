@@ -18,6 +18,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Saldos por cuenta**: cada cuenta muestra cuánto tiene hoy (saldo inicial más
+  ingresos, menos gastos, más o menos transferencias). Al abrir una cuenta ves
+  todos sus movimientos con el saldo después de cada uno. En las tarjetas de
+  crédito se muestran la deuda y el cupo disponible. El dashboard suma el saldo
+  de todas tus cuentas.
+- **Archivar cuentas**: una cuenta que ya no usas (con saldo $0.00) se puede
+  archivar para que no aparezca en los formularios, y restaurar cuando quieras.
 - **Editar y eliminar movimientos**: los gastos, ingresos y transferencias se
   pueden corregir directamente desde su lista. Eliminar siempre pide una
   confirmación y cada cambio queda registrado.
@@ -46,6 +53,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   se repite si la situación no cambió).
 
 ### Fixed
+- Los montos negativos se muestran como `-$300.00` (antes `$-300.00`).
+- Con el tema oscuro guardado, recargar la página ya no produce un error de
+  carga en el botón de tema.
 - **Redistribución sugerida que sí resuelve el riesgo**: el monto que propone
   el sistema ahora es el necesario para que la categoría salga de riesgo en un
   solo paso (antes, tras aplicarlo, la categoría seguía en riesgo y aparecía
