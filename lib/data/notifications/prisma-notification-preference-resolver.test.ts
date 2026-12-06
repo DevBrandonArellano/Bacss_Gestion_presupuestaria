@@ -31,4 +31,10 @@ describe("PrismaNotificationPreferenceResolver", () => {
 
     expect(result).toBe(false);
   });
+
+  it("sin preferencia guardada, in-app queda habilitado (no sale de la app)", async () => {
+    const resolver = new PrismaNotificationPreferenceResolver(fakeClient(null));
+
+    expect(await resolver.isEnabled("user-1", "INAPP", "PROJECTION")).toBe(true);
+  });
 });

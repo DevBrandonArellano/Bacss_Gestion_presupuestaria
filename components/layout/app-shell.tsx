@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { LogOut, Sparkles } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/data/auth/actions";
@@ -27,7 +28,15 @@ function initials(email: string): string {
 }
 
 /** Marco de la app autenticada: barra lateral neumórfica + barra superior. */
-export function AppShell({ email, children }: { email: string; children: React.ReactNode }) {
+export function AppShell({
+  email,
+  unreadCount,
+  children,
+}: {
+  email: string;
+  unreadCount: number;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="z-10 flex flex-col gap-4 pt-4 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-8 lg:px-5 lg:py-7">
@@ -45,6 +54,7 @@ export function AppShell({ email, children }: { email: string; children: React.R
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-3 px-4 pt-2 sm:px-8 lg:pt-7">
+          <NotificationBell unreadCount={unreadCount} />
           <div className="flex min-w-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 neu-raised-sm">
             <span
               aria-hidden

@@ -13,8 +13,9 @@ import { createNotificationService } from "@/lib/data/notifications/create-notif
  * `withOrgContext` cierre su transacción — `syncBudgetAlerts` solo devuelve
  * a quién notificar, nunca llama a Resend desde dentro de la transacción
  * (mantenerla abierta esperando una llamada de red es el anti-patrón que se
- * evita aquí). Sin `RESEND_API_KEY` configurada, `notificationService` no
- * tiene providers y `send()` simplemente no hace nada (no rompe el cron).
+ * evita aquí). Sin `RESEND_API_KEY`, el correo se escribe en el log en
+ * desarrollo/test y se omite en producción (ver `createNotificationService`);
+ * en ningún caso rompe el cron.
  *
  * Vercel firma cada invocación con `Authorization: Bearer $CRON_SECRET`; sin
  * la variable configurada, la ruta rechaza toda solicitud (fail closed) en

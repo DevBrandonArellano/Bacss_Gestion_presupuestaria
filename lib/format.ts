@@ -25,3 +25,16 @@ export function formatDate(date: Date): string {
 export function toDateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/** "hace 5 minutos", "hace 2 días"…; desde 7 días, la fecha. Sin zona horaria: no depende del servidor. */
+export function formatRelative(date: Date, now: Date = new Date()): string {
+  const minutes = Math.floor(Math.max(0, now.getTime() - date.getTime()) / 60_000);
+  const plural = (n: number, unit: string) => `hace ${n} ${unit}${n === 1 ? "" : "s"}`;
+  if (minutes < 1) return "hace un momento";
+  if (minutes < 60) return plural(minutes, "minuto");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return plural(hours, "hora");
+  const days = Math.floor(hours / 24);
+  if (days < 7) return plural(days, "día");
+  return formatDate(date);
+}

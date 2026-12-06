@@ -1,5 +1,6 @@
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
 import { computeBudgetAlerts, type CategoryAlert } from "@/lib/data/repositories/insights-repository";
+import { notificationRepository } from "@/lib/data/repositories/notification-repository";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 const ALERT_TYPE_LABEL: Record<CategoryAlert["type"], string> = {
@@ -99,15 +100,25 @@ export async function syncBudgetAlerts(tx: TransactionClient, organizationId: st
     const members = await tx.membership.findMany({ where: { organizationId }, select: { userId: true } });
     if (members.length > 0) {
       const title = `${info.categoryName}: ${ALERT_TYPE_LABEL[alert.type]}`;
-      await tx.notification.createMany({
-        data: members.map((member) => ({
-          userId: member.userId,
-          budgetAlertId: budgetAlert.id,
-          type: alert.severity,
-          title,
-          body: alert.message,
-        })),
-      });
+      // In-app respeta la preferencia de cada persona (por defecto, activada).
+      // Los canales externos se filtran después, en NotificationService.
+      const inAppRecipients = await notificationRepository.recipientsFor(
+        tx,
+        members.map((member) => member.userId),
+        "INAPP",
+        alert.type,
+      );
+      if (inAppRecipients.length > 0) {
+        await tx.notification.createMany({
+          data: inAppRecipients.map((userId) => ({
+            userId,
+            budgetAlertId: budgetAlert.id,
+            type: alert.severity,
+            title,
+            body: alert.message,
+          })),
+        });
+      }
       for (const member of members) {
         notifications.push({
           userId: member.userId,

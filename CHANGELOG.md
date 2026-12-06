@@ -18,6 +18,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Notificaciones**: una campana en la barra superior muestra cuántas alertas
+  tienes sin leer. En la bandeja puedes marcarlas como leídas (una o todas) y
+  archivarlas. En "Preferencias" eliges qué alertas recibir dentro de la app y
+  cuáles también por correo; el correo solo se envía si lo activas.
 - **Saldos por cuenta**: cada cuenta muestra cuánto tiene hoy (saldo inicial más
   ingresos, menos gastos, más o menos transferencias). Al abrir una cuenta ves
   todos sus movimientos con el saldo después de cada uno. En las tarjetas de

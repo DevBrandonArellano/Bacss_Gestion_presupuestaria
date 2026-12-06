@@ -29,6 +29,16 @@
 - Pendiente externo documentado en PROGRESS: Prisma 7.9 resuelve `include` en
   paralelo dentro de la transacción (misma deprecación de pg).
 - Evidencia: 6 tests de BD y 10 del motor nuevos; E2E 17/17 (3 nuevos).
+- F3: notificaciones. Campana con contador (layout raíz), bandeja `/notificaciones`
+  (leer, leer todas, archivar, archivadas) y matriz de preferencias
+  `/ajustes/notificaciones` (INAPP/EMAIL × tipo de alerta). `syncBudgetAlerts`
+  ahora respeta la preferencia in-app de cada miembro (por defecto activada; los
+  canales externos siguen siendo opt-in, regla única en `defaultEnabled`). Sin
+  `RESEND_API_KEY` el correo se escribe en el log en desarrollo/test.
+- Corregido: `RESEND_FROM_EMAIL` vacío dejaba el remitente vacío (`??` → `||`).
+- Evidencia: 4 tests de BD (aislamiento entre miembros, cron respeta
+  preferencias), 11 unitarios nuevos, E2E `notifications.spec.ts` (2); cron real
+  contra la BD de desarrollo creó 3 notificaciones visibles en la campana.
 
 ## 2026-12-04
 
