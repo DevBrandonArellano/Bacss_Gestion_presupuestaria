@@ -2,7 +2,9 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/data/prisma";
+import { authRateLimitAfter, authRateLimitBefore } from "@/lib/data/auth/auth-rate-limit";
 import { ensureUserProvisioned } from "@/lib/data/auth/ensure-user-provisioned";
+import { trustedIpHeader } from "@/lib/data/auth/rate-limit";
 import { sendVerificationEmail } from "@/lib/data/auth/send-verification-email";
 
 /**
@@ -13,6 +15,8 @@ import { sendVerificationEmail } from "@/lib/data/auth/send-verification-email";
  * Variables: BETTER_AUTH_SECRET (firma de cookies/tokens, obligatoria en
  * producción) y BETTER_AUTH_URL (URL pública, base de los enlaces del correo).
  */
+const ipHeader = trustedIpHeader();
+
 export const auth = betterAuth({
   appName: "Gestión Presupuestaria",
   baseURL: process.env.BETTER_AUTH_URL,
@@ -57,8 +61,20 @@ export const auth = betterAuth({
     },
   },
 
-  // Mismo formato de id que el resto del esquema (`@default(uuid())`).
-  advanced: { database: { generateId: "uuid" } },
+  // Límite genérico de Better Auth para los endpoints HTTP (/api/auth/*), en
+  // Postgres (`rate_limits`) para que valga entre instancias. Corre solo en el
+  // router HTTP: los límites de login/registro (también para `auth.api.*` desde
+  // las Server Actions) son los hooks de auth-rate-limit.ts.
+  rateLimit: { enabled: true, storage: "database", modelName: "rateLimit", window: 60, max: 100 },
+  hooks: { before: authRateLimitBefore, after: authRateLimitAfter },
+
+  advanced: {
+    // Mismo formato de id que el resto del esquema (`@default(uuid())`).
+    database: { generateId: "uuid" },
+    // La IP solo cuenta si la fija un proxy de confianza (ver trustedClientIp);
+    // sin él, Better Auth no la registra ni limita por una IP falsificable.
+    ipAddress: ipHeader ? { ipAddressHeaders: [ipHeader] } : { disableIpTracking: true },
+  },
 
   // Permite que las Server Actions escriban las cookies de sesión.
   plugins: [nextCookies()],

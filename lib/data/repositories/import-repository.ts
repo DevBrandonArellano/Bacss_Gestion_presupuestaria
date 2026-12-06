@@ -179,7 +179,7 @@ export const importRepository = {
         accountId: input.accountId,
         amount: fromCents(row.amountCents!),
         date: row.date!,
-        description: row.description.slice(0, 200),
+        description: row.description, // ya recortada a MAX_DESCRIPTION_LENGTH en la vista previa
       };
       if (kind === "EXPENSE") {
         // Una subcategoría se guarda bajo su categoría padre, que es la que lleva el presupuesto.

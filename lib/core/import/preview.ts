@@ -1,3 +1,4 @@
+import { MAX_DESCRIPTION_LENGTH } from "@/lib/core/import/limits";
 import type { Cents } from "@/lib/core/money";
 import { normalizeText, parseAmountCents, parseDateOnly } from "@/lib/core/import/values";
 
@@ -88,7 +89,7 @@ export function buildImportPreview(input: {
     const line = index + offset + 1;
     const rawDate = cells[mapping.date] ?? "";
     const rawAmount = cells[mapping.amount] ?? "";
-    const description = (cells[mapping.description] ?? "").trim();
+    const description = (cells[mapping.description] ?? "").trim().slice(0, MAX_DESCRIPTION_LENGTH);
     const error = (message: string): PreviewRow => ({
       line,
       status: "ERROR",

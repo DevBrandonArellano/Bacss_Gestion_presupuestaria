@@ -17,6 +17,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   directamente. Si intentas entrar sin haber confirmado, te reenviamos el
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
+### Security
+- Tras varios intentos fallidos de entrar a una cuenta (o muchos desde un
+  mismo lugar), el ingreso se bloquea unos minutos con un aviso claro. Lo
+  mismo para registros repetidos.
+- El navegador solo ejecuta el código de la propia app (política de seguridad
+  de contenido) y la app no puede mostrarse dentro de otro sitio.
+
+### Fixed
+- Volver a importar un extracto con descripciones muy largas ya no duplica
+  esos movimientos.
+
 ### Added
 - **Auditoría**: los propietarios y administradores ven en "Auditoría" quién
   cambió qué y cuándo, con el valor antes y después de cada campo. Se puede

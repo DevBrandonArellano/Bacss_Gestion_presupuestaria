@@ -3,6 +3,7 @@ import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { headers } from "next/headers";
 import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
@@ -31,6 +32,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     ? await withOrgContext(context.organizationId, (tx) => notificationRepository.unreadCount(tx, context.userId))
     : 0;
   const organizations = context ? await organizationRepository.listForUser(context.userId) : [];
+  // Nonce de la CSP (proxy.ts): el script inline de next-themes lo necesita para ejecutarse.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html
@@ -39,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           {context ? (
             <AppShell
               email={context.email}

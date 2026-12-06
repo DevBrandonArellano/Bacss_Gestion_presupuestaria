@@ -6,3 +6,5 @@
  */
 export const MAX_IMPORT_BYTES = 500_000;
 export const MAX_IMPORT_ROWS = 2000;
+/** Largo máximo de la descripción guardada; la vista previa recorta igual para que la huella de duplicados coincida. */
+export const MAX_DESCRIPTION_LENGTH = 200;

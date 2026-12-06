@@ -81,4 +81,14 @@ describe("buildImportPreview", () => {
     expect(preview.rows[1]).toMatchObject({ status: "ERROR", error: "Falta la descripción." });
     expect(preview.rows[2]).toMatchObject({ status: "ERROR", error: "El monto es cero." });
   });
+
+  it("recorta la descripción al largo que se guarda: reimportar una línea larga la detecta como duplicada", () => {
+    const long = "x".repeat(250);
+    const first = buildImportPreview({ rows: [["01/12/2026", long, "-5"]], mapping: { date: 0, description: 1, amount: 2, hasHeader: false }, signMode: "SIGNED", existingFingerprints: new Set(), rules: [] });
+    expect(first.rows[0].description).toHaveLength(200);
+    const saved = new Set([movementFingerprint("EXPENSE", d("2026-12-01"), 500, first.rows[0].description)]);
+    const again = buildImportPreview({ rows: [["01/12/2026", long, "-5"]], mapping: { date: 0, description: 1, amount: 2, hasHeader: false }, signMode: "SIGNED", existingFingerprints: saved, rules: [] });
+    expect(again.rows[0].status).toBe("DUPLICATE");
+  });
 });
+

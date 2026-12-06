@@ -814,3 +814,28 @@ model AuditLog {
   @@index([organizationId, entityType, entityId])
   @@map("audit_logs")
 }
+
+// Almacén del limitador de Better Auth (`rateLimit.storage: "database"`) para
+// los endpoints /api/auth/*. Better Auth poda esta tabla según su propia
+// ventana, por eso los límites propios viven en AuthAttemptLimit.
+// Sin RLS: global, previa a conocer usuario u organización.
+model RateLimit {
+  id          String @id @default(uuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limits")
+}
+
+// Límites propios de autenticación (intentos fallidos por cuenta, intentos por
+// IP de confianza); los aplican los hooks de Better Auth en
+// lib/data/auth/auth-rate-limit.ts. Sin RLS, por la misma razón.
+model AuthAttemptLimit {
+  id          String @id @default(uuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("auth_attempt_limits")
+}

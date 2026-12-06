@@ -133,6 +133,36 @@
   organizaciones), 2
   de BD de categorías; E2E `audit.spec.ts` (editar un gasto y ver el cambio de
   monto) y `organizations.spec.ts` ampliada (un Visor no ve la auditoría).
+- F11: seguridad. **Hallazgo corregido:** el limitador de Better Auth solo corre
+  en su router HTTP, y `signIn`/`signUp` son Server Actions que llaman a
+  `auth.api.*`: el login no tenía límite. Ahora los límites son hooks de Better
+  Auth (`lib/data/auth/auth-rate-limit.ts`), que corren igual para
+  `/api/auth/*` y para `auth.api.*`. Solo cuentan los intentos **fallidos**
+  por cuenta (10 en 10 min), y un login correcto reinicia el contador. Con
+  IP de confianza, el límite estricto es por cuenta+IP, con 50 por cuenta y
+  60 intentos/10 min y 10 registros/h por IP. La IP solo se usa si la fija un
+  proxy de confianza (Vercel o `TRUSTED_PROXY_IP_HEADER`); si no, no se limita
+  por una IP falsificable. Migración `7_rate_limits`: `rate_limits` (almacén
+  del limitador genérico de Better Auth, que poda por su ventana) y
+  `auth_attempt_limits` (límites propios, atómicos con `FOR UPDATE`); ambas
+  sin RLS, exentas en `evals/rls-allowlist.ts` (H32). Regla pura
+  `lib/core/rate-limit.ts`. CSP con nonce por pedido en `proxy.ts`
+  (`lib/core/security/csp.ts`): scripts solo propios o con nonce y
+  `strict-dynamic`, sin `unsafe-inline`; estilos con `unsafe-inline`, porque
+  Recharts y next-themes inyectan `<style>` sin nonce (verificado en el
+  navegador); `frame-ancestors 'none'`, `object-src 'none'`, y
+  `upgrade-insecure-requests` solo por HTTPS. `Permissions-Policy` y
+  `Cross-Origin-Opener-Policy` en `next.config.ts`. Enlace de invitación:
+  `BETTER_AUTH_URL` y luego `VERCEL_URL`; en producción nunca el header `Host`.
+  Importación: la descripción se recorta a 200 caracteres en la vista previa,
+  así reimportar una línea larga ya no la duplica (hallado por la revisión).
+- Evidencia: revisión de seguridad de la rama sin hallazgos de confianza ≥ 8;
+  revisión de código (5 hallazgos importantes y 2 menores, todos
+  corregidos); gitleaks (G5) limpio en árbol e historial; 5 tests de la regla, 4 de la CSP,
+  5 de BD del limitador (10 pedidos simultáneos → pasan exactamente 3;
+  consultar sin consumir; reiniciar; IP sin proxy ignorada), 1 de importación;
+  E2E `security.spec.ts` (cabeceras, cero violaciones de CSP en 9 páginas,
+  bloqueo tras 10 intentos fallidos).
 
 ## 2026-12-04
 

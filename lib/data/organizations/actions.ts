@@ -30,6 +30,11 @@ async function setActiveOrganization(organizationId: string) {
 /** URL pública de la app: la de Better Auth si está configurada; si no, la del request. */
 async function appOrigin(): Promise<string> {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL.replace(/\/$/, "");
+  // El header Host lo controla quien hace el pedido: en producción el enlace del
+  // correo debe salir de la URL configurada, nunca de la petición.
+  // En Vercel (incluidos los previews) la plataforma fija VERCEL_URL.
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  if (process.env.NODE_ENV === "production") throw new Error("Falta BETTER_AUTH_URL para armar el enlace de invitación.");
   const h = await headers();
   return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 }
@@ -76,6 +81,13 @@ export async function inviteMemberAction(_prev: InviteState, formData: FormData)
     .safeParse({ email: formData.get("email"), role: formData.get("role") });
   if (!parsed.success) return validationError(parsed.error.issues);
 
+  let origin: string;
+  try {
+    origin = await appOrigin();
+  } catch (error) {
+    return actionError(error, "No se pudo crear la invitación: falta configurar la URL pública de la app.");
+  }
+
   let token: string;
   try {
     ({ token } = await withOrgContext(context.organizationId, (tx) =>
@@ -85,7 +97,7 @@ export async function inviteMemberAction(_prev: InviteState, formData: FormData)
     return actionError(error, "No se pudo crear la invitación.");
   }
 
-  const link = `${await appOrigin()}/invitacion/${token}`;
+  const link = `${origin}/invitacion/${token}`;
   // El correo va después de confirmar la transacción: si falla, la invitación
   // existe igual y el enlace se muestra para compartirlo a mano.
   let emailSent = true;
