@@ -42,7 +42,7 @@ begin
       'accounts', 'payment_methods', 'categories', 'budgets',
       'expenses', 'incomes', 'transfers',
       'recurring_rules', 'category_rules', 'budget_reallocations',
-      'financial_goals', 'scenarios', 'alert_rules', 'budget_alerts',
+      'financial_goals', 'goal_contributions', 'scenarios', 'alert_rules', 'budget_alerts',
       'recommendations', 'audit_logs'
     ])
   loop

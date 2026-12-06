@@ -39,6 +39,15 @@
 - Evidencia: 4 tests de BD (aislamiento entre miembros, cron respeta
   preferencias), 11 unitarios nuevos, E2E `notifications.spec.ts` (2); cron real
   contra la BD de desarrollo creó 3 notificaciones visibles en la campana.
+- F4: metas financieras. Migración `3_goal_contributions` (historial con RLS por
+  organización; `currentAmount` se mantiene en la misma transacción; no se
+  permite quedar en negativo). Motor puro `lib/core/goals/goal-progress.ts`:
+  % logrado, aporte mensual necesario, ritmo y fecha estimada. El recorrido en
+  navegador encontró que el monto inicial contaba como ritmo y una meta recién
+  creada salía "Atrasada": ahora el aporte inicial se marca `isOpening`, el ritmo
+  se promedia sobre la vida de la meta (1–3 meses) y existe el estado NEW.
+- Evidencia: 12 tests del motor, 5 de BD (incluye aislamiento entre
+  organizaciones), E2E `goals.spec.ts`; suite 20/20.
 
 ## 2026-12-04
 

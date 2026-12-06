@@ -47,6 +47,7 @@ model User {
   notificationPreferences NotificationPreference[]
   notifications           Notification[]
   auditLogs               AuditLog[]
+  goalContributions       GoalContribution[]
 
   @@map("users")
 }
@@ -117,23 +118,24 @@ model Organization {
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
-  memberships     Membership[]
-  accounts        Account[]
-  categories      Category[]
-  paymentMethods  PaymentMethod[]
-  budgets         Budget[]
-  expenses        Expense[]
-  incomes         Income[]
-  transfers       Transfer[]
-  recurringRules  RecurringRule[]
-  categoryRules   CategoryRule[]
-  reallocations   BudgetReallocation[]
-  financialGoals  FinancialGoal[]
-  scenarios       Scenario[]
-  alertRules      AlertRule[]
-  budgetAlerts    BudgetAlert[]
-  recommendations Recommendation[]
-  auditLogs       AuditLog[]
+  memberships       Membership[]
+  accounts          Account[]
+  categories        Category[]
+  paymentMethods    PaymentMethod[]
+  budgets           Budget[]
+  expenses          Expense[]
+  incomes           Income[]
+  transfers         Transfer[]
+  recurringRules    RecurringRule[]
+  categoryRules     CategoryRule[]
+  reallocations     BudgetReallocation[]
+  financialGoals    FinancialGoal[]
+  goalContributions GoalContribution[]
+  scenarios         Scenario[]
+  alertRules        AlertRule[]
+  budgetAlerts      BudgetAlert[]
+  recommendations   Recommendation[]
+  auditLogs         AuditLog[]
 
   @@map("organizations")
 }
@@ -506,10 +508,35 @@ model FinancialGoal {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
 
   @@index([organizationId])
   @@map("financial_goals")
+}
+
+/// Historial de aportes (positivos) y retiros (negativos) de una meta.
+/// `FinancialGoal.currentAmount` es la suma de estos montos y se mantiene en
+/// la misma transacción que cada alta/baja.
+model GoalContribution {
+  id             String   @id @default(uuid())
+  organizationId String
+  goalId         String
+  amount         Decimal  @db.Decimal(14, 2)
+  date           DateTime
+  note           String?
+  /// Lo ya ahorrado al crear la meta: se muestra en el historial pero no cuenta como ritmo de ahorro.
+  isOpening      Boolean  @default(false)
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  goal         FinancialGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation(fields: [createdById], references: [id])
+
+  @@index([organizationId])
+  @@index([goalId, date])
+  @@map("goal_contributions")
 }
 
 model Scenario {

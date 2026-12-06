@@ -22,14 +22,16 @@ import { StatusLegend } from "@/components/dashboard/status-legend";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { GoalsWidget } from "@/components/goals/goals-widget";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repository";
 import { computeBudgetAlerts, computeBudgetRecommendations } from "@/lib/data/repositories/insights-repository";
 import { fromCents } from "@/lib/core/money";
 import { displayPercent } from "@/lib/core/percent";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
+import { goalRepository } from "@/lib/data/repositories/goal-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, todayDateOnly } from "@/lib/format";
 
 function usageColor(percent: number): string {
   if (percent >= 100) return STATUS_META.EXCEEDED.colorVar;
@@ -42,9 +44,10 @@ export default async function DashboardPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
-  const [summary, accounts] = await withOrgContext(context.organizationId, async (tx) => [
+  const [summary, accounts, goals] = await withOrgContext(context.organizationId, async (tx) => [
     await getDashboardSummary(tx, context.organizationId),
     await accountRepository.listWithBalances(tx, context.organizationId),
+    await goalRepository.list(tx, context.organizationId, todayDateOnly()),
   ] as const);
   const activeAccounts = accounts.filter((a) => !a.isArchived);
   const totalBalance = activeAccounts.reduce((sum, a) => sum + a.balance, 0);
@@ -83,6 +86,8 @@ export default async function DashboardPage() {
           <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
         </Link>
       ) : null}
+
+      <GoalsWidget goals={goals} />
 
       {!summary.budget ? (
         <EmptyState icon={<PiggyBank />}>

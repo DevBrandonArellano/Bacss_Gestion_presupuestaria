@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   PiggyBank,
   Tags,
+  Target,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +21,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/gastos", label: "Gastos", icon: ArrowUpCircle },
   { href: "/ingresos", label: "Ingresos", icon: ArrowDownCircle },
   { href: "/cuentas", label: "Cuentas", icon: Wallet },
+  { href: "/metas", label: "Metas", icon: Target },
 ];
 
 function isActive(pathname: string, href: string): boolean {

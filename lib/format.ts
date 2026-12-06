@@ -38,3 +38,8 @@ export function formatRelative(date: Date, now: Date = new Date()): string {
   if (days < 7) return plural(days, "día");
   return formatDate(date);
 }
+
+/** Hoy como fecha date-only: la fecha local a medianoche UTC (criterio de `<input type="date">`). */
+export function todayDateOnly(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}

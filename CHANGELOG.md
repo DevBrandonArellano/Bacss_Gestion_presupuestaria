@@ -18,6 +18,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Metas de ahorro**: crea metas (fondo de emergencia, viaje…) con monto
+  objetivo, fecha opcional y prioridad. Registra aportes y retiros; cada meta
+  muestra cuánto llevas, cuánto aportar al mes para llegar a tiempo y, al ritmo
+  actual, cuándo la cumplirías. Las principales aparecen en el dashboard.
 - **Notificaciones**: una campana en la barra superior muestra cuántas alertas
   tienes sin leer. En la bandeja puedes marcarlas como leídas (una o todas) y
   archivarlas. En "Preferencias" eliges qué alertas recibir dentro de la app y

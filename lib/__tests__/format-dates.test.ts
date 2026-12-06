@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRelative } from "@/lib/format";
+import { formatRelative, todayDateOnly } from "@/lib/format";
 
 describe("formatRelative", () => {
   const now = new Date("2026-12-06T12:00:00Z");
@@ -25,5 +25,12 @@ describe("formatRelative", () => {
 
   it("una fecha futura (reloj desfasado) no muestra tiempos negativos", () => {
     expect(formatRelative(new Date(now.getTime() + 5 * MIN), now)).toBe("hace un momento");
+  });
+});
+
+describe("todayDateOnly", () => {
+  it("toma la fecha local de hoy y la fija a medianoche UTC (mismo criterio que <input type=date>)", () => {
+    const local = new Date(2026, 11, 6, 23, 30);
+    expect(todayDateOnly(local).toISOString()).toBe("2026-12-06T00:00:00.000Z");
   });
 });
