@@ -40,8 +40,9 @@ commit `feat(fN)`.
 | F7 · Escenarios | ✅ Hecho | Sin migración. Motor puro `lib/core/scenarios/` (4 tests; ajuste 0 = `budget-engine`). `scenarioRepository` auditado (3 tests de BD). Rutas `/escenarios` (constructor en vivo) y `/escenarios/[id]` (guardado vs. hoy). E2E `scenarios.spec.ts`; suite 23/23. |
 | F8 · Reportes | ✅ Hecho | Sin migración. Núcleo `lib/core/reports/` (agregador + CSV seguro; 7 tests), filtros compartidos (3 tests), `reportRepository` (3 tests de BD). Rutas `/reportes` y `/reportes/export` (CSV), vista imprimible. E2E `reports.spec.ts`; suite 24/24. |
 | F9 · Modo empresa | ✅ Hecho | Migración `5_invitations` (RLS). Matriz `lib/core/permissions.ts` (44 tests); `authorize()` en todas las Server Actions con test estático acción↔permiso; organización activa por cookie validada; invitaciones con hash (6 tests de BD); `/organizacion`, `/invitacion/[token]`, selector y UI de solo lectura. E2E `organizations.spec.ts`; suite 25/25. |
-| F10 · Auditoría | ⬜ Siguiente | Página `/auditoria` y cobertura de auditoría. |
-| F11–F12 | ⬜ Pendiente | seguridad, cierre. |
+| F10 · Auditoría | ✅ Hecho | Categorías auditadas; test estático de cobertura (todo método que escribe audita o está exento con razón); migración `6_audit_log_index`; `/auditoria` con filtros, paginación y diff antes/después (permiso `audit:read`). E2E `audit.spec.ts` + Visor sin acceso en `organizations.spec.ts`. |
+| F11 · Seguridad | ⬜ Siguiente | Cabeceras, rate limit, revisión de seguridad y código. |
+| F12 · Cierre | ⬜ Pendiente | Documentación y regresión final. |
 
 Reglas de F1 que conviene recordar:
 - Un presupuesto con redistribuciones aplicadas no se puede borrar (es historial auditado).

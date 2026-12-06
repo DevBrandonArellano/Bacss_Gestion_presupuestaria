@@ -18,6 +18,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Auditoría**: los propietarios y administradores ven en "Auditoría" quién
+  cambió qué y cuándo, con el valor antes y después de cada campo. Se puede
+  filtrar por tipo de dato, persona y fechas. Ahora también quedan registradas
+  la creación y desactivación de categorías.
 - **Modo empresa**: crea una empresa aparte de tus finanzas personales y
   cambia entre ellas con el selector de arriba. Invita a tu equipo por email
   (el enlace vence en 7 días y solo sirve para ese correo) con un rol:

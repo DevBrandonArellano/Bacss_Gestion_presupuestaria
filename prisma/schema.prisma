@@ -809,6 +809,8 @@ model AuditLog {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actor        User         @relation(fields: [actorUserId], references: [id])
 
+  // /auditoria lista por organización, de lo más reciente a lo más antiguo.
+  @@index([organizationId, createdAt])
   @@index([organizationId, entityType, entityId])
   @@map("audit_logs")
 }

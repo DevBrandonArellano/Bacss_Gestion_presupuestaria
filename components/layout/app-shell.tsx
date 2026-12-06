@@ -34,12 +34,14 @@ export function AppShell({
   unreadCount,
   organizations,
   activeOrganizationId,
+  canSeeAudit,
   children,
 }: {
   email: string;
   unreadCount: number;
   organizations: OrganizationSwitcherOption[];
   activeOrganizationId: string;
+  canSeeAudit: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -51,7 +53,7 @@ export function AppShell({
             <ThemeToggle />
           </div>
         </div>
-        <MainNav />
+        <MainNav canSeeAudit={canSeeAudit} />
         <p className="mt-auto hidden rounded-2xl p-4 text-xs leading-relaxed text-muted-foreground neu-inset-sm lg:block">
           Las recomendaciones nunca mueven dinero sin tu confirmación.
         </p>

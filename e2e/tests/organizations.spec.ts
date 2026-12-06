@@ -90,6 +90,12 @@ test.describe("Modo empresa", () => {
     await expect(guest.getByRole("button", { name: "Registrar gasto" })).toHaveCount(0);
     await expect(guest.getByText("Compra de insumos")).toHaveCount(0);
 
+    // Un Visor tampoco ve la auditoría: ni el enlace, ni el contenido si entra por URL.
+    await expect(guest.getByRole("link", { name: "Auditoría" })).toHaveCount(0);
+    await guest.goto("/auditoria");
+    await expect(guest.getByTestId("read-only-notice")).toContainText("Visor");
+    await expect(guest.getByRole("list", { name: "Registro de auditoría" })).toHaveCount(0);
+
     await guestContext.close();
   });
 });

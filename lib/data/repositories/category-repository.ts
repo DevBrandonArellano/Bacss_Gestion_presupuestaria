@@ -1,8 +1,14 @@
-import type { TransactionClient } from "@/lib/data/with-org-context";
 import type { CategoryKind } from "@prisma/client";
+import { recordAudit } from "@/lib/data/audit";
+import { BusinessRuleError, RecordNotFoundError } from "@/lib/data/errors";
+import type { TransactionClient } from "@/lib/data/with-org-context";
 
-export interface CreateCategoryInput {
+interface Actor {
   organizationId: string;
+  actorUserId: string;
+}
+
+export interface CreateCategoryInput extends Actor {
   name: string;
   kind: CategoryKind;
   parentCategoryId?: string | null;
@@ -10,7 +16,8 @@ export interface CreateCategoryInput {
   color?: string | null;
 }
 
-export class CategoryHasUsageError extends Error {
+/** Regla de negocio que la UI resuelve pidiendo confirmación explícita (`force`). */
+export class CategoryHasUsageError extends BusinessRuleError {
   constructor() {
     super("La categoría tiene gastos u otros datos asociados.");
     this.name = "CategoryHasUsageError";
@@ -32,60 +39,66 @@ export const categoryRepository = {
   },
 
   async create(tx: TransactionClient, input: CreateCategoryInput) {
-    if (input.parentCategoryId) {
-      const parent = await tx.category.findFirst({
-        where: { id: input.parentCategoryId, organizationId: input.organizationId },
-      });
-      if (!parent) throw new Error("Categoría padre no encontrada.");
+    const parentCategoryId = input.parentCategoryId ?? null;
+    if (parentCategoryId) {
+      const parent = await tx.category.findFirst({ where: { id: parentCategoryId, organizationId: input.organizationId } });
+      if (!parent) throw new RecordNotFoundError("la categoría padre");
       if (parent.parentCategoryId) {
-        throw new Error("No se pueden crear subcategorías de una subcategoría (máximo 2 niveles).");
+        throw new BusinessRuleError("No se pueden crear subcategorías de una subcategoría (máximo 2 niveles).");
       }
     }
 
     const maxOrder = await tx.category.aggregate({
-      where: {
-        organizationId: input.organizationId,
-        parentCategoryId: input.parentCategoryId ?? null,
-      },
+      where: { organizationId: input.organizationId, parentCategoryId },
       _max: { order: true },
     });
 
-    return tx.category.create({
+    const category = await tx.category.create({
       data: {
         organizationId: input.organizationId,
         name: input.name,
         kind: input.kind,
-        parentCategoryId: input.parentCategoryId ?? null,
+        parentCategoryId,
         icon: input.icon ?? null,
         color: input.color ?? null,
         order: (maxOrder._max.order ?? -1) + 1,
       },
     });
-  },
-
-  async rename(tx: TransactionClient, organizationId: string, categoryId: string, name: string) {
-    await tx.category.updateMany({
-      where: { id: categoryId, organizationId },
-      data: { name },
+    await recordAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      action: "CATEGORY_CREATED",
+      entityType: "Category",
+      entityId: category.id,
+      after: { name: category.name, kind: category.kind, parentCategoryId },
     });
+    return category;
   },
 
   /**
-   * Desactivación lógica (sección 7). Si la categoría tiene gastos o
-   * asignaciones asociadas y `force` no está activo, lanza
-   * `CategoryHasUsageError` para que la UI pida confirmación explícita.
+   * Desactivación lógica (sección 7). Si la categoría tiene gastos asociados y
+   * `force` no está activo, lanza `CategoryHasUsageError` para que la UI pida
+   * confirmación explícita.
    */
-  async deactivate(tx: TransactionClient, organizationId: string, categoryId: string, force = false) {
-    if (!force) {
+  async deactivate(tx: TransactionClient, input: Actor & { categoryId: string; force?: boolean }) {
+    const category = await tx.category.findFirst({ where: { id: input.categoryId, organizationId: input.organizationId } });
+    if (!category) throw new RecordNotFoundError("la categoría");
+    if (!input.force) {
       const usageCount = await tx.expense.count({
-        where: { organizationId, OR: [{ categoryId }, { subcategoryId: categoryId }] },
+        where: { organizationId: input.organizationId, OR: [{ categoryId: category.id }, { subcategoryId: category.id }] },
       });
       if (usageCount > 0) throw new CategoryHasUsageError();
     }
 
-    await tx.category.updateMany({
-      where: { id: categoryId, organizationId },
-      data: { isActive: false },
+    await tx.category.update({ where: { id: category.id }, data: { isActive: false } });
+    await recordAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      action: "CATEGORY_DEACTIVATED",
+      entityType: "Category",
+      entityId: category.id,
+      before: { name: category.name, isActive: true },
+      after: { isActive: false },
     });
   },
 };

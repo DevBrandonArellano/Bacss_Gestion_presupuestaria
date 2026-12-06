@@ -3,6 +3,7 @@ import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
 import { organizationRepository } from "@/lib/data/repositories/organization-repository";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               unreadCount={unreadCount}
               organizations={organizations}
               activeOrganizationId={context.organizationId}
+              canSeeAudit={can(context.role, "audit:read")}
             >
               {children}
             </AppShell>

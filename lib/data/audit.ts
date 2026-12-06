@@ -44,6 +44,8 @@ export const AUDIT_ACTIONS = [
   "INVITATION_ACCEPTED",
   "MEMBER_ROLE_CHANGED",
   "MEMBER_REMOVED",
+  "CATEGORY_CREATED",
+  "CATEGORY_DEACTIVATED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

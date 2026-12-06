@@ -113,6 +113,26 @@
   estático de acciones, 6 de BD (incluye aislamiento por RLS de invitaciones),
   E2E `organizations.spec.ts` (un Empleado rebajado a Visor con el formulario
   abierto recibe el rechazo del servidor); suite 25/25.
+- F10: auditoría general. `categoryRepository.create/deactivate` auditan
+  (`CATEGORY_CREATED`, `CATEGORY_DEACTIVATED`), validan pertenencia del padre y
+  de la categoría a la organización y usan errores de dominio (las acciones
+  pasan por `actionError`: ya no se filtran mensajes internos). Se quitó
+  `categoryRepository.rename`, sin uso. Test estático
+  `audit-coverage.test.ts`: todo método de repositorio que escribe debe llamar
+  a `recordAudit` o figurar en una lista de exenciones con su razón
+  (notificaciones personales, alertas del cron, contabilidad del cron de
+  recurrentes); también exige texto legible para cada tipo de entidad.
+  Migración `6_audit_log_index` (`audit_logs(organizationId, createdAt)`).
+  `auditRepository.list/filterOptions` y `lib/core/audit/diff.ts` (diferencia
+  campo a campo). Página `/auditoria` (permiso `audit:read`; enlace en la
+  navegación solo para quien lo tiene) con filtros por entidad, persona y
+  fechas, paginación y tabla antes/después; los ids de cuentas y categorías
+  se muestran con su nombre (búsqueda acotada a la organización).
+- Evidencia: 3 tests del diff, 4 de cobertura estática, 4 de BD de la
+  auditoría (orden, filtros, paginación, nombres, aislamiento entre
+  organizaciones), 2
+  de BD de categorías; E2E `audit.spec.ts` (editar un gasto y ver el cambio de
+  monto) y `organizations.spec.ts` ampliada (un Visor no ve la auditoría).
 
 ## 2026-12-04
 

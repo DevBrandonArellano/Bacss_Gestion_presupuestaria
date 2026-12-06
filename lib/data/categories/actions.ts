@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { actionError } from "@/lib/data/action-result";
 import { authorize } from "@/lib/data/auth/authorize";
-import { CategoryHasUsageError, categoryRepository } from "@/lib/data/repositories/category-repository";
+import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface CategoryActionState {
@@ -39,10 +40,11 @@ export async function createCategoryAction(
 
   try {
     await withOrgContext(context.organizationId, (tx) =>
-      categoryRepository.create(tx, { organizationId: context.organizationId, ...parsed.data }),
+      categoryRepository.create(tx, { organizationId: context.organizationId, actorUserId: context.userId, ...parsed.data }),
     );
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "No se pudo crear la categoría." };
+    // Solo los errores de dominio llegan al usuario; el resto se registra y se muestra genérico.
+    return actionError(error, "No se pudo crear la categoría.");
   }
 
   revalidatePath("/categorias");
@@ -54,15 +56,21 @@ export async function deactivateCategoryAction(categoryId: string, force: boolea
   if (!access.ok) return access.state;
   const { context } = access;
 
+  const id = z.string().min(1).safeParse(categoryId);
+  if (!id.success) return { error: "Falta el identificador de la categoría." };
+
   try {
     await withOrgContext(context.organizationId, (tx) =>
-      categoryRepository.deactivate(tx, context.organizationId, categoryId, force),
+      categoryRepository.deactivate(tx, {
+        organizationId: context.organizationId,
+        actorUserId: context.userId,
+        categoryId: id.data,
+        force: force === true,
+      }),
     );
   } catch (error) {
-    if (error instanceof CategoryHasUsageError) {
-      return { error: error.message };
-    }
-    return { error: "No se pudo desactivar la categoría." };
+    // Incluye CategoryHasUsageError (regla de negocio): la UI ofrece confirmar con `force`.
+    return actionError(error, "No se pudo desactivar la categoría.");
   }
 
   revalidatePath("/categorias");

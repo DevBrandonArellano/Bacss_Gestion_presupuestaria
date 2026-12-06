@@ -6,6 +6,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Building2,
+  ClipboardList,
   FileBarChart,
   FileUp,
   FlaskConical,
@@ -34,6 +35,9 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/metas", label: "Metas", icon: Target },
 ];
 
+/** Solo para roles con permiso `audit:read` (la página lo vuelve a comprobar). */
+const AUDIT_LINK = { href: "/auditoria", label: "Auditoría", icon: ClipboardList };
+
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -43,15 +47,16 @@ function isActive(pathname: string, href: string): boolean {
  * y exige que sea único): columna en la barra lateral desde `lg`, fila con
  * scroll horizontal en pantallas chicas.
  */
-export function MainNav() {
+export function MainNav({ canSeeAudit = false }: { canSeeAudit?: boolean }) {
   const pathname = usePathname();
+  const links = canSeeAudit ? [...LINKS, AUDIT_LINK] : LINKS;
 
   return (
     <nav
       aria-label="Navegación principal"
       className="flex gap-3 overflow-x-auto px-4 py-2 [scrollbar-width:none] lg:flex-col lg:gap-2.5 lg:overflow-visible lg:px-0 lg:py-0 [&::-webkit-scrollbar]:hidden"
     >
-      {LINKS.map(({ href, label, icon: Icon }) => {
+      {links.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
