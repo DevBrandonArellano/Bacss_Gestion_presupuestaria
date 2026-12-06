@@ -7,6 +7,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- **Nueva apariencia "soft UI"**: toda la aplicación tiene un diseño más suave y
+  moderno, con modo claro y oscuro, navegación con íconos y un dashboard más
+  completo (tira del período, detalle por categoría).
 - **Cuentas de usuario propias**: el registro, el inicio de sesión y la
   confirmación por correo ahora funcionan sobre la base de datos del propio
   sistema, sin depender de un servicio externo. Al registrarte recibes un
@@ -15,6 +18,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   enlace. Las cuentas creadas antes de este cambio deben registrarse de nuevo.
 
 ### Added
+- **Editar y eliminar movimientos**: los gastos, ingresos y transferencias se
+  pueden corregir directamente desde su lista. Eliminar siempre pide una
+  confirmación y cada cambio queda registrado.
+- **Editar y eliminar presupuestos**: puedes cambiar el nombre, las fechas, el
+  total y el reparto por categoría. Los cambios de monto quedan en el historial.
+  Un presupuesto que ya tuvo redistribuciones no se puede eliminar, y la app
+  explica por qué.
 - **Panel de alertas de presupuesto** en el dashboard: avisa cuando una
   categoría supera un umbral de gasto, cuando la proyección de cierre de mes
   indica que va a excederse, cuando el ritmo de gasto es más rápido de lo

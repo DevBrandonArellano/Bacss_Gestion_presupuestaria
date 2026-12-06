@@ -13,3 +13,8 @@ export function formatMoneyShort(amount: number): string {
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("es", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date);
 }
+
+/** Fecha date-only (medianoche UTC) como `yyyy-mm-dd`, para `<input type="date">`. */
+export function toDateInputValue(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}

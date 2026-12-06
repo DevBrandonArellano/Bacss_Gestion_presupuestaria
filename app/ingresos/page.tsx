@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { ArrowDownCircle, Banknote } from "lucide-react";
-import { CreateIncomeForm } from "@/components/incomes/create-income-form";
+import { IncomeForm } from "@/components/incomes/income-form";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
@@ -11,7 +12,8 @@ import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { incomeRepository } from "@/lib/data/repositories/income-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney } from "@/lib/format";
+import { deleteIncomeAction } from "@/lib/data/incomes/actions";
+import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 
 export default async function IncomesPage() {
   const context = await getCurrentUserContext();
@@ -37,7 +39,7 @@ export default async function IncomesPage() {
           Primero crea al menos una cuenta y una categoría de ingreso para poder registrar ingresos.
         </EmptyState>
       ) : (
-        <CreateIncomeForm categories={incomeCategories} accounts={accounts} />
+        <IncomeForm categories={incomeCategories} accounts={accounts} />
       )}
 
       <Card>
@@ -54,19 +56,40 @@ export default async function IncomesPage() {
         ) : (
           <ul className="flex flex-col gap-1">
             {incomes.map((income) => (
-              <TransactionRow
+              <EditableItem
                 key={income.id}
-                icon={<ArrowDownCircle />}
-                iconColor="var(--color-status-good)"
-                title={income.description}
-                meta={
-                  <>
-                    {formatDate(income.date)} · {income.category.name} · {income.account.name}
-                  </>
+                id={income.id}
+                itemLabel={income.description}
+                deleteAction={deleteIncomeAction}
+                deleteConfirm={`¿Eliminar "${income.description}" (${formatMoney(Number(income.amount))})? Se descontará de los ingresos y quedará registrado en la auditoría.`}
+                edit={
+                  <IncomeForm
+                    categories={incomeCategories}
+                    accounts={accounts}
+                    income={{
+                      id: income.id,
+                      description: income.description,
+                      amount: Number(income.amount),
+                      date: toDateInputValue(income.date),
+                      accountId: income.accountId,
+                      categoryId: income.categoryId,
+                    }}
+                  />
                 }
-                amount={formatMoney(Number(income.amount))}
-                amountColor="var(--color-status-good)"
-              />
+              >
+                <TransactionRow
+                  icon={<ArrowDownCircle />}
+                  iconColor="var(--color-status-good)"
+                  title={income.description}
+                  meta={
+                    <>
+                      {formatDate(income.date)} · {income.category.name} · {income.account.name}
+                    </>
+                  }
+                  amount={formatMoney(Number(income.amount))}
+                  amountColor="var(--color-status-good)"
+                />
+              </EditableItem>
             ))}
           </ul>
         )}

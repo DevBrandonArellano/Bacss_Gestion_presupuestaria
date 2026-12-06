@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { IconBubble } from "@/components/ui/icon-bubble";
 
-/** Fila de una lista de movimientos: ícono, título, detalle y monto a la derecha. */
+/** Contenido de una fila de movimiento: ícono, título, detalle y monto a la derecha. */
 export function TransactionRow({
   icon,
   iconColor,
@@ -18,7 +18,7 @@ export function TransactionRow({
   amountColor?: string;
 }) {
   return (
-    <li className="flex items-center gap-4 rounded-2xl p-3.5 text-sm transition-shadow hover:neu-raised-xs">
+    <div className="flex items-center gap-4 rounded-2xl p-2.5 text-sm">
       <IconBubble size="sm" color={iconColor}>
         {icon}
       </IconBubble>
@@ -29,6 +29,6 @@ export function TransactionRow({
       <span className="font-extrabold tabular-nums" style={amountColor ? { color: amountColor } : undefined}>
         {amount}
       </span>
-    </li>
+    </div>
   );
 }

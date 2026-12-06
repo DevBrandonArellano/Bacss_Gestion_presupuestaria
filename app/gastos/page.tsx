@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { ArrowUpCircle, Receipt } from "lucide-react";
-import { CreateExpenseForm } from "@/components/expenses/create-expense-form";
+import { ExpenseForm } from "@/components/expenses/expense-form";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
@@ -11,7 +12,8 @@ import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { expenseRepository } from "@/lib/data/repositories/expense-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney } from "@/lib/format";
+import { deleteExpenseAction } from "@/lib/data/expenses/actions";
+import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 
 export default async function ExpensesPage() {
   const context = await getCurrentUserContext();
@@ -39,7 +41,7 @@ export default async function ExpensesPage() {
           Primero crea al menos una cuenta y una categoría de gasto para poder registrar gastos.
         </EmptyState>
       ) : (
-        <CreateExpenseForm categories={expenseCategories} accounts={accounts} />
+        <ExpenseForm categories={expenseCategories} accounts={accounts} />
       )}
 
       <Card>
@@ -56,19 +58,42 @@ export default async function ExpensesPage() {
         ) : (
           <ul className="flex flex-col gap-1">
             {expenses.map((expense) => (
-              <TransactionRow
+              <EditableItem
                 key={expense.id}
-                icon={<ArrowUpCircle />}
-                iconColor="var(--color-chart-2)"
-                title={expense.description}
-                meta={
-                  <>
-                    {formatDate(expense.date)} · {expense.category.name}
-                    {expense.subcategory ? ` / ${expense.subcategory.name}` : ""} · {expense.account.name}
-                  </>
+                id={expense.id}
+                itemLabel={expense.description}
+                deleteAction={deleteExpenseAction}
+                deleteConfirm={`¿Eliminar "${expense.description}" (${formatMoney(Number(expense.amount))})? Se descontará de los totales y quedará registrado en la auditoría.`}
+                edit={
+                  <ExpenseForm
+                    categories={expenseCategories}
+                    accounts={accounts}
+                    expense={{
+                      id: expense.id,
+                      description: expense.description,
+                      amount: Number(expense.amount),
+                      date: toDateInputValue(expense.date),
+                      accountId: expense.accountId,
+                      categoryId: expense.categoryId,
+                      subcategoryId: expense.subcategoryId,
+                      expenseType: expense.expenseType,
+                    }}
+                  />
                 }
-                amount={formatMoney(Number(expense.amount))}
-              />
+              >
+                <TransactionRow
+                  icon={<ArrowUpCircle />}
+                  iconColor="var(--color-chart-2)"
+                  title={expense.description}
+                  meta={
+                    <>
+                      {formatDate(expense.date)} · {expense.category.name}
+                      {expense.subcategory ? ` / ${expense.subcategory.name}` : ""} · {expense.account.name}
+                    </>
+                  }
+                  amount={formatMoney(Number(expense.amount))}
+                />
+              </EditableItem>
             ))}
           </ul>
         )}

@@ -2,31 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { expenseRepository } from "@/lib/data/repositories/expense-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
-export interface ActionState {
-  error?: string;
-  success?: boolean;
-}
+export type { ActionState };
 
-const createExpenseSchema = z.object({
+const expenseSchema = z.object({
   accountId: z.string().min(1, "Selecciona una cuenta."),
   categoryId: z.string().min(1, "Selecciona una categoría."),
   subcategoryId: z.string().min(1).nullable(),
-  amount: z.coerce.number().positive("El monto debe ser mayor a 0."),
-  date: z.coerce.date(),
+  amount: z.coerce.number().positive("El monto debe ser mayor a 0.").max(1_000_000_000, "El monto es demasiado grande."),
+  date: z.coerce.date({ error: "La fecha no es válida." }),
   description: z.string().trim().min(1, "La descripción es obligatoria.").max(160),
   expenseType: z.enum(["FIXED", "VARIABLE", "RECURRING", "EXTRAORDINARY"]),
   notes: z.string().trim().max(500).optional().nullable(),
 });
 
-export async function createExpenseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+const idSchema = z.string().min(1, "Falta el identificador del gasto.");
 
-  const parsed = createExpenseSchema.safeParse({
+function parseExpense(formData: FormData) {
+  return expenseSchema.safeParse({
     accountId: formData.get("accountId"),
     categoryId: formData.get("categoryId"),
     subcategoryId: formData.get("subcategoryId") || null,
@@ -36,23 +33,73 @@ export async function createExpenseAction(_prev: ActionState, formData: FormData
     expenseType: formData.get("expenseType") || "VARIABLE",
     notes: formData.get("notes") || null,
   });
+}
 
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
-  }
+function revalidate() {
+  revalidatePath("/gastos");
+  revalidatePath("/");
+}
+
+export async function createExpenseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const context = await getCurrentUserContext();
+  if (!context) return { error: "No autenticado." };
+
+  const parsed = parseExpense(formData);
+  if (!parsed.success) return validationError(parsed.error.issues);
 
   try {
     await withOrgContext(context.organizationId, (tx) =>
-      expenseRepository.create(tx, {
+      expenseRepository.create(tx, { organizationId: context.organizationId, createdById: context.userId, ...parsed.data }),
+    );
+  } catch (error) {
+    return actionError(error, "No se pudo registrar el gasto.");
+  }
+
+  revalidate();
+  return { success: true };
+}
+
+export async function updateExpenseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const context = await getCurrentUserContext();
+  if (!context) return { error: "No autenticado." };
+
+  const id = idSchema.safeParse(formData.get("id"));
+  const parsed = parseExpense(formData);
+  if (!id.success) return validationError(id.error.issues);
+  if (!parsed.success) return validationError(parsed.error.issues);
+
+  try {
+    await withOrgContext(context.organizationId, (tx) =>
+      expenseRepository.update(tx, {
         organizationId: context.organizationId,
-        createdById: context.userId,
+        actorUserId: context.userId,
+        id: id.data,
         ...parsed.data,
       }),
     );
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "No se pudo registrar el gasto." };
+    return actionError(error, "No se pudo actualizar el gasto.");
   }
 
-  revalidatePath("/gastos");
+  revalidate();
+  return { success: true };
+}
+
+export async function deleteExpenseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const context = await getCurrentUserContext();
+  if (!context) return { error: "No autenticado." };
+
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return validationError(id.error.issues);
+
+  try {
+    await withOrgContext(context.organizationId, (tx) =>
+      expenseRepository.delete(tx, { organizationId: context.organizationId, actorUserId: context.userId, id: id.data }),
+    );
+  } catch (error) {
+    return actionError(error, "No se pudo eliminar el gasto.");
+  }
+
+  revalidate();
   return { success: true };
 }

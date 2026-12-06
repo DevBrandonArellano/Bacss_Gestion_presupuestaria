@@ -4,6 +4,20 @@
 > `docs/PROGRESS.md` (estado actual, se sobrescribe), este archivo es un
 > historial — nunca se borra, solo se agregan entradas nuevas arriba.
 
+## 2026-12-06
+
+### Rediseño neumórfico y plan por fases (rama `feat/ui-neumorfismo`)
+- Rediseño "soft UI" de todas las páginas sobre primitivos nuevos (`Card`,
+  `NativeSelect`, `EmptyState`, `TransactionRow`, `IconBubble`, `FormHeading`).
+- F0: auditoría centralizada (`recordAudit`) y formateadores únicos (`lib/format.ts`).
+- F1: editar y borrar gastos, ingresos, transferencias y presupuestos, con
+  verificación de propiedad de cada id recibido (RLS no impide referenciar ids de
+  otra organización en un insert/update), auditoría `before`/`after` en la misma
+  transacción y versionado de asignaciones en `BudgetVersion`.
+- Corregido: `createIncomeAction` no capturaba errores (una excepción rompía la
+  página) y las acciones devolvían mensajes internos de Prisma al usuario.
+- Evidencia: 13 tests de BD nuevos, E2E 14/14 (2 nuevos), bucle completo en verde.
+
 ## 2026-12-04
 
 ### Fase A — bucle de verificación local

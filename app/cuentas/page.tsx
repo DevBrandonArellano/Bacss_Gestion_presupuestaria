@@ -12,8 +12,9 @@ import {
 import { CreateAccountForm } from "@/components/accounts/create-account-form";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
-import { CreateTransferForm } from "@/components/transfers/create-transfer-form";
+import { TransferForm } from "@/components/transfers/transfer-form";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconBubble } from "@/components/ui/icon-bubble";
 import { TransactionRow } from "@/components/ui/transaction-row";
@@ -21,7 +22,8 @@ import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context"
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney } from "@/lib/format";
+import { deleteTransferAction } from "@/lib/data/transfers/actions";
+import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
 
 const TYPE_META: Record<string, { label: string; icon: LucideIcon }> = {
   BANK: { label: "Cuenta bancaria", icon: Landmark },
@@ -74,7 +76,7 @@ export default async function AccountsPage() {
       <section className="flex flex-col gap-6">
         <h2 className="text-xl font-extrabold tracking-tight">Transferencias entre cuentas</h2>
         {accounts.length >= 2 ? (
-          <CreateTransferForm accounts={accounts} />
+          <TransferForm accounts={accounts} />
         ) : (
           <EmptyState icon={<ArrowRightLeft />}>Necesitas al menos dos cuentas para registrar una transferencia.</EmptyState>
         )}
@@ -88,17 +90,38 @@ export default async function AccountsPage() {
             </CardHeader>
             <ul className="flex flex-col gap-1">
               {transfers.map((transfer) => (
-                <TransactionRow
+                <EditableItem
                   key={transfer.id}
-                  icon={<ArrowRightLeft />}
-                  title={
-                    <>
-                      {transfer.fromAccount.name} → {transfer.toAccount.name}
-                    </>
+                  id={transfer.id}
+                  itemLabel={`transferencia ${transfer.fromAccount.name} → ${transfer.toAccount.name}`}
+                  deleteAction={deleteTransferAction}
+                  deleteConfirm={`¿Eliminar la transferencia de ${formatMoney(Number(transfer.amount))} (${transfer.fromAccount.name} → ${transfer.toAccount.name})?`}
+                  edit={
+                    accounts.length >= 2 ? (
+                      <TransferForm
+                        accounts={accounts}
+                        transfer={{
+                          id: transfer.id,
+                          fromAccountId: transfer.fromAccountId,
+                          toAccountId: transfer.toAccountId,
+                          amount: Number(transfer.amount),
+                          date: toDateInputValue(transfer.date),
+                        }}
+                      />
+                    ) : undefined
                   }
-                  meta={formatDate(transfer.date)}
-                  amount={formatMoney(Number(transfer.amount))}
-                />
+                >
+                  <TransactionRow
+                    icon={<ArrowRightLeft />}
+                    title={
+                      <>
+                        {transfer.fromAccount.name} → {transfer.toAccount.name}
+                      </>
+                    }
+                    meta={formatDate(transfer.date)}
+                    amount={formatMoney(Number(transfer.amount))}
+                  />
+                </EditableItem>
               ))}
             </ul>
           </Card>

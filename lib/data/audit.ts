@@ -5,7 +5,21 @@ import type { TransactionClient } from "@/lib/data/with-org-context";
  * Catálogo cerrado de acciones auditables. Agregar una acción aquí obliga a
  * decidir explícitamente su nombre (la página /auditoria las traduce).
  */
-export const AUDIT_ACTIONS = ["BUDGET_REALLOCATION_APPLIED"] as const;
+export const AUDIT_ACTIONS = [
+  "BUDGET_REALLOCATION_APPLIED",
+  "EXPENSE_CREATED",
+  "EXPENSE_UPDATED",
+  "EXPENSE_DELETED",
+  "INCOME_CREATED",
+  "INCOME_UPDATED",
+  "INCOME_DELETED",
+  "TRANSFER_CREATED",
+  "TRANSFER_UPDATED",
+  "TRANSFER_DELETED",
+  "BUDGET_CREATED",
+  "BUDGET_UPDATED",
+  "BUDGET_DELETED",
+] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

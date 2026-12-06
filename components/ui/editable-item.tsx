@@ -1,0 +1,122 @@
+"use client";
+
+import { createContext, useActionState, useContext, useState, type ReactNode } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { ActionState } from "@/lib/data/action-result";
+import { cn } from "@/lib/utils";
+
+type Mode = "view" | "edit" | "confirm-delete";
+
+interface EditableItemContextValue {
+  /** Lo llama el formulario de edición al guardar con éxito. */
+  close: () => void;
+}
+
+const EditableItemContext = createContext<EditableItemContextValue | null>(null);
+
+export function useEditableItem(): EditableItemContextValue {
+  return useContext(EditableItemContext) ?? { close: () => {} };
+}
+
+interface EditableItemProps {
+  /** Contenido de la fila en modo lectura. */
+  children: ReactNode;
+  /** Formulario de edición (usa `useEditableItem().close` al guardar). Sin él no hay botón Editar. */
+  edit?: ReactNode;
+  id: string;
+  deleteAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** Texto de la confirmación (paso 2). */
+  deleteConfirm: string;
+  /** Nombre accesible del ítem, para los botones ("Editar Almuerzo"). */
+  itemLabel: string;
+  /** Clases del <li>; si se pasan, reemplazan el estilo hundido del modo edición. */
+  className?: string;
+  /** Alineación vertical de los botones respecto al contenido. */
+  actionsAlign?: "center" | "start";
+}
+
+/**
+ * Fila de lista con edición en línea y borrado en dos pasos (nunca se borra
+ * con un solo clic). Renderiza un <li>: los E2E ubican las filas por `li`.
+ */
+export function EditableItem({
+  children,
+  edit,
+  id,
+  deleteAction,
+  deleteConfirm,
+  itemLabel,
+  className,
+  actionsAlign = "center",
+}: EditableItemProps) {
+  const [mode, setMode] = useState<Mode>("view");
+  const [deleteState, formAction, isDeleting] = useActionState(deleteAction, {});
+
+  return (
+    <li
+      data-editing={mode !== "view"}
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl p-1 transition-shadow",
+        mode !== "view" && !className && "neu-inset-sm p-3",
+        className,
+      )}
+    >
+      <div className={cn("flex gap-2", actionsAlign === "start" ? "items-start" : "items-center")}>
+        <div className="min-w-0 flex-1">{children}</div>
+        {mode === "view" ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {edit ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Editar ${itemLabel}`}
+                onClick={() => setMode("edit")}
+              >
+                <Pencil aria-hidden />
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Eliminar ${itemLabel}`}
+              onClick={() => setMode("confirm-delete")}
+              className="hover:text-destructive"
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      {mode === "edit" && edit ? (
+        <EditableItemContext.Provider value={{ close: () => setMode("view") }}>
+          <div className="flex flex-col gap-2">
+            {edit}
+            <Button type="button" size="sm" variant="ghost" className="w-fit" onClick={() => setMode("view")}>
+              Cancelar edición
+            </Button>
+          </div>
+        </EditableItemContext.Provider>
+      ) : null}
+
+      {mode === "confirm-delete" ? (
+        <form action={formAction} className="flex flex-col gap-2 px-2 pb-1">
+          <input type="hidden" name="id" value={id} />
+          <p className="text-sm text-muted-foreground">{deleteConfirm}</p>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" variant="destructive" disabled={isDeleting}>
+              {isDeleting ? "Eliminando…" : "Sí, eliminar"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMode("view")} disabled={isDeleting}>
+              Cancelar
+            </Button>
+          </div>
+          {deleteState.error ? <p className="text-sm text-destructive">{deleteState.error}</p> : null}
+        </form>
+      ) : null}
+    </li>
+  );
+}

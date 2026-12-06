@@ -1,6 +1,6 @@
 # Estado de avance
 
-> Última actualización: 2026-12-04. Este documento existe para retomar el trabajo
+> Última actualización: 2026-12-06. Este documento existe para retomar el trabajo
 > sin perder contexto entre sesiones. Actualízalo cada vez que se cierre una fase.
 > Para el detalle cronológico de qué se hizo cada día, ver `docs/CHANGELOG.md`.
 >
@@ -19,6 +19,29 @@
 3. Levanta el entorno: `npm run db:up && npm run db:setup` (ver README).
 4. Corre **`npm run verify`** antes de seguir — si algo falla, arreglarlo es
    prioridad sobre avanzar.
+
+## Plan por fases de producto (rama `feat/ui-neumorfismo`) — 2026-12-06
+
+Plan aprobado por el humano el 2026-12-06: completar el producto **sin servicios
+externos nuevos** (WhatsApp y cobros quedan fuera). Cada fase cierra con el bucle
+completo en verde (lint, tipos, unit, tests de BD, evals G1–G4, build, E2E) y un
+commit `feat(fN)`.
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| UI · Rediseño neumórfico | ✅ Hecho | Commit `07778a7`; E2E 12/12. |
+| F0 · Base común | ✅ Hecho | `lib/data/audit.ts` (`recordAudit`), formateadores únicos en `lib/format.ts` con test. |
+| F1 · Editar y borrar | ✅ Hecho | Repositorios de gastos, ingresos, transferencias y presupuestos con `update`/`delete` auditados y verificación de propiedad (`lib/data/ownership.ts`); tests de BD `movements-repository.test.ts` (7) y `budget-repository.test.ts` (6), incluido el aislamiento entre organizaciones. UI: `components/ui/editable-item.tsx` (edición en línea y borrado en dos pasos). E2E nuevo `e2e/tests/movements-edit.spec.ts` (2 tests); suite 14/14. |
+| F2 · Saldos por cuenta y archivado | ⬜ Siguiente | Archivar cuentas se movió aquí desde F1 porque exige saldo 0. |
+| F3–F12 | ⬜ Pendiente | Notificaciones, metas, recurrentes, importación CSV, escenarios, reportes, modo empresa, auditoría, seguridad, cierre. |
+
+Reglas de F1 que conviene recordar:
+- Un presupuesto con redistribuciones aplicadas no se puede borrar (es historial auditado).
+- Al editar, una categoría que se deja en $0 se quita; si ya tiene gastos en el período
+  o redistribuciones, se conserva en $0. Cada cambio de monto queda en `BudgetVersion`.
+- Las Server Actions muestran solo mensajes de dominio (`lib/data/errors.ts`); cualquier
+  otro error se registra en el servidor y se responde con un mensaje genérico
+  (`lib/data/action-result.ts`).
 
 ## Fase B (E2E + future map) — 2026-12-04
 
