@@ -39,7 +39,7 @@ export function ThemeToggle() {
             title={label}
             onClick={() => setTheme(value)}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs sm:px-2.5 font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
               selected ? "bg-background text-primary neu-raised-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >

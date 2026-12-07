@@ -118,7 +118,7 @@ export default async function NotificationsPage(props: PageProps<"/notificacione
                     </div>
                   </div>
                   {showArchived ? null : (
-                    <div className="flex shrink-0 gap-2 sm:pt-1">
+                    <div className="flex flex-wrap gap-2 sm:shrink-0 sm:pt-1">
                       {isUnread ? (
                         <ConfirmActionButton action={markNotificationReadAction} id={notification.id} variant="ghost">
                           <CheckCheck aria-hidden /> {t.markRead}
