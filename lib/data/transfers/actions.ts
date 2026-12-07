@@ -10,14 +10,14 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 export type { ActionState };
 
 const transferSchema = z.object({
-  fromAccountId: z.string().min(1, "Selecciona la cuenta de origen."),
-  toAccountId: z.string().min(1, "Selecciona la cuenta de destino."),
-  amount: z.coerce.number().positive("El monto debe ser mayor a 0.").max(1_000_000_000, "El monto es demasiado grande."),
-  date: z.coerce.date({ error: "La fecha no es válida." }),
+  fromAccountId: z.string().min(1, "selectFromAccount"),
+  toAccountId: z.string().min(1, "selectToAccount"),
+  amount: z.coerce.number().positive("amountPositive").max(1_000_000_000, "amountTooLarge"),
+  date: z.coerce.date({ error: "dateInvalid" }),
   notes: z.string().trim().max(500).optional().nullable(),
 });
 
-const idSchema = z.string().min(1, "Falta el identificador de la transferencia.");
+const idSchema = z.string().min(1, "missingId");
 
 function parseTransfer(formData: FormData) {
   return transferSchema.safeParse({

@@ -45,6 +45,8 @@ function threshold(ctx: CategoryAlertContext): GeneratedAlert | null {
     type: "THRESHOLD",
     severity,
     dedupeKey: `THRESHOLD_${status.status}`,
+    code: status.status === "EXCEEDED" ? "THRESHOLD_EXCEEDED" : "THRESHOLD_USED",
+    params: { category: categoryName, percent, days: remainingDays },
     message:
       status.status === "EXCEEDED"
         ? `${categoryName} superó su presupuesto (${percent}% utilizado).`
@@ -61,6 +63,8 @@ function projection(ctx: CategoryAlertContext): GeneratedAlert | null {
     type: "PROJECTION",
     severity: "WARNING",
     dedupeKey: "PROJECTION",
+    code: "PROJECTION",
+    params: { category: categoryName, projectedCents: projectedClosingSpend, overageCents: overage },
     message: `Al ritmo actual de gasto, ${categoryName} podría terminar el período en ${money(projectedClosingSpend)}, superando el presupuesto en ${money(overage)}.`,
   };
 }
@@ -73,6 +77,12 @@ function velocity(ctx: CategoryAlertContext, config: AlertEvaluationConfig): Gen
     type: "VELOCITY",
     severity: "WARNING",
     dedupeKey: "VELOCITY",
+    code: "VELOCITY",
+    params: {
+      category: ctx.categoryName,
+      used: displayPercent(ctx.status.percentUsed),
+      elapsed: displayPercent(ctx.percentTimeElapsed),
+    },
     message: `${ctx.categoryName} se está gastando más rápido de lo esperado: ${displayPercent(ctx.status.percentUsed)}% del presupuesto usado frente a ${displayPercent(ctx.percentTimeElapsed)}% del tiempo transcurrido.`,
   };
 }
@@ -86,6 +96,8 @@ function idle(ctx: CategoryAlertContext, config: AlertEvaluationConfig): Generat
     type: "IDLE",
     severity: "INFO",
     dedupeKey: "IDLE",
+    code: "IDLE",
+    params: { category: categoryName, percent: displayPercent(status.percentUsed) },
     message: `${categoryName} presenta un nivel de utilización inferior al esperado (${displayPercent(status.percentUsed)}%).`,
   };
 }

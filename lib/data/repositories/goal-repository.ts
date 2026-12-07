@@ -99,12 +99,12 @@ function toView(
 
 async function findOwned(tx: TransactionClient, organizationId: string, id: string) {
   const goal = await tx.financialGoal.findFirst({ where: { id, organizationId } });
-  if (!goal) throw new RecordNotFoundError("la meta");
+  if (!goal) throw new RecordNotFoundError("goal");
   return goal;
 }
 
 function assertPositiveTarget(amount: number) {
-  if (!(amount > 0)) throw new BusinessRuleError("El monto objetivo debe ser mayor que cero.");
+  if (!(amount > 0)) throw new BusinessRuleError("goalTargetPositive");
 }
 
 const PRIORITY_ORDER: Record<GoalPriority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
@@ -143,7 +143,7 @@ export const goalRepository = {
 
   async create(tx: TransactionClient, input: CreateGoalInput) {
     assertPositiveTarget(input.targetAmount);
-    if (input.initialAmount < 0) throw new BusinessRuleError("El monto inicial no puede ser negativo.");
+    if (input.initialAmount < 0) throw new BusinessRuleError("goalInitialNegative");
     const goal = await tx.financialGoal.create({
       data: {
         organizationId: input.organizationId,
@@ -213,12 +213,10 @@ export const goalRepository = {
   async addContribution(tx: TransactionClient, input: AddContributionInput) {
     const goal = await findOwned(tx, input.organizationId, input.goalId);
     const amountCents = toCents(input.amount);
-    if (amountCents === 0) throw new BusinessRuleError("El monto del aporte no puede ser cero.");
+    if (amountCents === 0) throw new BusinessRuleError("contributionZero");
     const newCurrent = toCents(goal.currentAmount.toString()) + amountCents;
     if (newCurrent < 0) {
-      throw new BusinessRuleError(
-        `No puedes retirar más de lo ahorrado en "${goal.name}" ($${Number(goal.currentAmount).toFixed(2)}).`,
-      );
+      throw new BusinessRuleError("withdrawTooMuch", { name: goal.name, amount: { cents: toCents(goal.currentAmount.toString()) } });
     }
     const contribution = await tx.goalContribution.create({
       data: {
@@ -247,12 +245,10 @@ export const goalRepository = {
       where: { id: input.id, organizationId: input.organizationId },
       include: { goal: true },
     });
-    if (!contribution) throw new RecordNotFoundError("el aporte");
+    if (!contribution) throw new RecordNotFoundError("contribution");
     const newCurrent = toCents(contribution.goal.currentAmount.toString()) - toCents(contribution.amount.toString());
     if (newCurrent < 0) {
-      throw new BusinessRuleError(
-        "No se puede borrar este aporte: la meta quedaría en negativo por retiros posteriores. Borra primero esos retiros.",
-      );
+      throw new BusinessRuleError("contributionDeleteNegative");
     }
     await tx.goalContribution.delete({ where: { id: contribution.id } });
     await tx.financialGoal.update({ where: { id: contribution.goalId }, data: { currentAmount: fromCents(newCurrent) } });

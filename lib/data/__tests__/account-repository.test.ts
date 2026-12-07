@@ -62,7 +62,7 @@ describe.runIf(runDbTests)("accountRepository: saldos, libro mayor y archivado",
       ["EXPENSE", -4_550, 105_450],
       ["INCOME", 100_000, 110_000],
     ]);
-    expect(ledger.entries[0].label).toBe("Transferencia a Ahorro");
+    expect(ledger.entries[0]).toMatchObject({ kind: "TRANSFER_OUT", label: "Ahorro" });
   });
 
   it("crear guarda el saldo inicial (en tarjetas, la deuda como negativo) y lo audita", async () => {

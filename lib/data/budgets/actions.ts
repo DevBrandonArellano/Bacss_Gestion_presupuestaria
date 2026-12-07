@@ -11,28 +11,28 @@ export type BudgetActionState = ActionState;
 
 const allocationSchema = z.object({
   categoryId: z.string().min(1),
-  amount: z.coerce.number().nonnegative("Los montos asignados no pueden ser negativos."),
+  amount: z.coerce.number().nonnegative("allocationNegative"),
 });
 
 const budgetSchema = z
   .object({
-    name: z.string().trim().min(1, "El nombre es obligatorio.").max(80),
+    name: z.string().trim().min(1, "nameRequired").max(80),
     periodType: z.enum(["MONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL", "CUSTOM"]),
-    startDate: z.coerce.date({ error: "La fecha inicial no es válida." }),
-    endDate: z.coerce.date({ error: "La fecha final no es válida." }),
+    startDate: z.coerce.date({ error: "startDateInvalid" }),
+    endDate: z.coerce.date({ error: "endDateInvalid" }),
     totalAmount: z.coerce
       .number()
-      .positive("El presupuesto total debe ser mayor a 0.")
-      .max(1_000_000_000, "El monto es demasiado grande."),
+      .positive("budgetTotalPositive")
+      .max(1_000_000_000, "amountTooLarge"),
     allowFlexible: z.boolean(),
     allocations: z.array(allocationSchema),
   })
   .refine((data) => data.endDate > data.startDate, {
-    message: "La fecha final debe ser posterior a la inicial.",
+    message: "endAfterStart",
     path: ["endDate"],
   });
 
-const idSchema = z.string().min(1, "Falta el identificador del presupuesto.");
+const idSchema = z.string().min(1, "missingId");
 
 /**
  * Lee el formulario de presupuesto. Una categoría con monto 0 no se envía: al

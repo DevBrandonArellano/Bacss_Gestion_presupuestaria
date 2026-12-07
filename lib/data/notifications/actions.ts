@@ -10,7 +10,7 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 
 export type { ActionState };
 
-const idSchema = z.string().min(1, "Falta el identificador de la notificación.");
+const idSchema = z.string().min(1, "missingId");
 
 /** El contador de la campana vive en el layout raíz: hay que revalidarlo entero. */
 function revalidate() {

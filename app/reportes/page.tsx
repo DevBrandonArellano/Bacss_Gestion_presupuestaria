@@ -16,16 +16,18 @@ import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { reportRepository } from "@/lib/data/repositories/report-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatMoney } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
-const money = (cents: number) => formatMoney(cents / 100);
 const MOVEMENTS_SHOWN = 200;
-const MONTH = new Intl.DateTimeFormat("es", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reportes">) {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const filters = parseReportFilters(await searchParams);
+  const { d, f } = await getI18n();
+  const t = d.reports;
+  const money = (cents: number) => f.money(cents / 100);
 
   const [accounts, categories, { report, movements }] = await withOrgContext(context.organizationId, async (tx) => [
     await accountRepository.listOptions(tx, context.organizationId),
@@ -36,21 +38,21 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
 
   return (
     <PageContainer>
-      <PageHeader title="Reportes" description={`Del ${filters.fromIso} al ${filters.toIso}.`} icon={<FileBarChart />} />
+      <PageHeader title={t.title} description={interpolate(t.range, { from: filters.fromIso, to: filters.toIso })} icon={<FileBarChart />} />
 
       <form method="get" className="grid grid-cols-1 gap-4 rounded-3xl p-5 neu-raised sm:grid-cols-2 lg:grid-cols-5 lg:items-end print:hidden">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="desde">Desde</Label>
+          <Label htmlFor="desde">{t.from}</Label>
           <Input id="desde" name="desde" type="date" defaultValue={filters.fromIso} />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="hasta">Hasta</Label>
+          <Label htmlFor="hasta">{t.to}</Label>
           <Input id="hasta" name="hasta" type="date" defaultValue={filters.toIso} />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="cuenta">Cuenta</Label>
+          <Label htmlFor="cuenta">{t.account}</Label>
           <NativeSelect id="cuenta" name="cuenta" defaultValue={filters.accountId ?? ""}>
-            <option value="">Todas</option>
+            <option value="">{t.all}</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -59,9 +61,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="categoria">Categoría</Label>
+          <Label htmlFor="categoria">{t.category}</Label>
           <NativeSelect id="categoria" name="categoria" defaultValue={filters.categoryId ?? ""}>
-            <option value="">Todas</option>
+            <option value="">{t.all}</option>
             {categories.flatMap((c) => [
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -75,29 +77,29 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
           </NativeSelect>
         </div>
         <Button type="submit" size="lg">
-          Ver reporte
+          {t.submit}
         </Button>
       </form>
-      {filters.notice ? <p className="text-sm text-muted-foreground print:hidden">{filters.notice}</p> : null}
+      {filters.noticeCode ? <p className="text-sm text-muted-foreground print:hidden">{t.notices[filters.noticeCode]}</p> : null}
 
       <div className="flex flex-wrap gap-3 print:hidden">
         <a href={`/reportes/export?${reportQuery(filters)}`} download className={buttonVariants({ variant: "outline", size: "lg" })}>
-          <Download aria-hidden /> Descargar CSV
+          <Download aria-hidden /> {t.download}
         </a>
         <PrintButton />
       </div>
 
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Totales del período">
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label={t.totals}>
         {(
           [
-            ["Ingresos", report.totals.incomeCents],
-            ["Gastos", report.totals.expenseCents],
-            ["Neto", report.totals.netCents],
+            ["Ingresos", t.income, report.totals.incomeCents],
+            ["Gastos", t.expenses, report.totals.expenseCents],
+            ["Neto", t.net, report.totals.netCents],
           ] as const
-        ).map(([label, cents]) => (
-          <div key={label} className="flex flex-col gap-1 rounded-3xl p-5 neu-raised print:border print:shadow-none">
+        ).map(([id, label, cents]) => (
+          <div key={id} className="flex flex-col gap-1 rounded-3xl p-5 neu-raised print:border print:shadow-none">
             <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
-            <dd className="text-2xl font-extrabold tabular-nums" data-testid={`report-total-${label}`}>
+            <dd className="text-2xl font-extrabold tabular-nums" data-testid={`report-total-${id}`}>
               {money(cents)}
             </dd>
           </div>
@@ -105,22 +107,22 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
       </dl>
 
       {report.totals.count === 0 ? (
-        <EmptyState icon={<FileBarChart />}>No hay movimientos en este período con estos filtros.</EmptyState>
+        <EmptyState icon={<FileBarChart />}>{t.empty}</EmptyState>
       ) : (
         <>
           <Card className="print:break-inside-avoid">
             <CardHeader>
-              <CardTitle>Por categoría</CardTitle>
+              <CardTitle>{t.byCategory}</CardTitle>
             </CardHeader>
-            <ul className="flex flex-col gap-3" aria-label="Totales por categoría">
+            <ul className="flex flex-col gap-3" aria-label={t.byCategoryList}>
               {report.byCategory.map((c) => (
                 <li key={`${c.kind}-${c.categoryId}`} className="flex flex-col gap-1">
                   <div className="flex justify-between gap-3 text-sm">
                     <span className="font-semibold">
-                      {c.name} <span className="text-xs font-normal text-muted-foreground">({c.kind === "EXPENSE" ? "gasto" : "ingreso"})</span>
+                      {c.name} <span className="text-xs font-normal text-muted-foreground">({c.kind === "EXPENSE" ? t.expense : t.incomeOne})</span>
                     </span>
                     <span className="tabular-nums">
-                      {money(c.cents)} · {Math.round(c.share)} %
+                      {money(c.cents)} · {f.number(Math.round(c.share))} %
                     </span>
                   </div>
                   <div className="h-2.5 rounded-full neu-inset-sm">
@@ -139,23 +141,23 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
 
           <Card className="print:break-inside-avoid">
             <CardHeader>
-              <CardTitle>Evolución mensual</CardTitle>
+              <CardTitle>{t.monthly}</CardTitle>
             </CardHeader>
             <div className="relative overflow-x-auto">
               <table className="w-full min-w-[480px] text-sm">
-                <caption className="sr-only">Evolución mensual</caption>
+                <caption className="sr-only">{t.monthly}</caption>
                 <thead>
                   <tr className="text-left text-xs font-semibold text-muted-foreground">
-                    <th className="py-2">Mes</th>
-                    <th className="py-2 text-right">Ingresos</th>
-                    <th className="py-2 text-right">Gastos</th>
-                    <th className="py-2 text-right">Neto</th>
+                    <th className="py-2">{t.month}</th>
+                    <th className="py-2 text-right">{t.income}</th>
+                    <th className="py-2 text-right">{t.expenses}</th>
+                    <th className="py-2 text-right">{t.net}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {report.monthly.map((m) => (
                     <tr key={m.month} className="border-t border-border/50">
-                      <td className="py-2 capitalize">{MONTH.format(new Date(`${m.month}-01T00:00:00.000Z`))}</td>
+                      <td className="py-2 capitalize">{f.monthYear(new Date(`${m.month}-01T00:00:00.000Z`))}</td>
                       <td className="py-2 text-right tabular-nums">{money(m.incomeCents)}</td>
                       <td className="py-2 text-right tabular-nums">{money(m.expenseCents)}</td>
                       <td className="py-2 text-right font-bold tabular-nums">{money(m.netCents)}</td>
@@ -169,24 +171,24 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-0.5">
-                <CardTitle>Movimientos</CardTitle>
+                <CardTitle>{t.movements}</CardTitle>
                 {movements.length > MOVEMENTS_SHOWN ? (
                   <CardDescription>
-                    Se muestran los primeros {MOVEMENTS_SHOWN} de {movements.length}; el CSV los incluye todos.
+                    {interpolate(t.truncated, { shown: MOVEMENTS_SHOWN, total: movements.length })}
                   </CardDescription>
                 ) : null}
               </div>
             </CardHeader>
             <div className="relative overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
-                <caption className="sr-only">Movimientos del período</caption>
+                <caption className="sr-only">{t.movementsCaption}</caption>
                 <thead>
                   <tr className="text-left text-xs font-semibold text-muted-foreground">
-                    <th className="py-2">Fecha</th>
-                    <th className="py-2">Descripción</th>
-                    <th className="py-2">Categoría</th>
-                    <th className="py-2">Cuenta</th>
-                    <th className="py-2 text-right">Monto</th>
+                    <th className="py-2">{t.date}</th>
+                    <th className="py-2">{t.description}</th>
+                    <th className="py-2">{t.category}</th>
+                    <th className="py-2">{t.account}</th>
+                    <th className="py-2 text-right">{t.amount}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -215,7 +217,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
         </>
       )}
       <p className="hidden text-xs text-muted-foreground print:block">
-        <Link href="/reportes">Gestión Presupuestaria</Link> · reporte generado el {new Date().toISOString().slice(0, 10)}
+        <Link href="/reportes">{d.shell.meta.title}</Link> · {interpolate(t.generated, { date: new Date().toISOString().slice(0, 10) })}
       </p>
     </PageContainer>
   );

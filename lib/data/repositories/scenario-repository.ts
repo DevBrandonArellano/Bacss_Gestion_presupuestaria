@@ -88,7 +88,7 @@ export const scenarioRepository = {
 
   async get(tx: TransactionClient, organizationId: string, id: string): Promise<ScenarioDetail> {
     const row = await tx.scenario.findFirst({ where: { id, organizationId } });
-    if (!row) throw new RecordNotFoundError("el escenario");
+    if (!row) throw new RecordNotFoundError("scenario");
     const { item, adjustments, saved } = toListItem(row);
     const base = await scenarioRepository.currentBase(tx, organizationId);
     return { ...item, adjustments, saved, current: base ? simulateScenario(base, adjustments) : null };
@@ -96,9 +96,9 @@ export const scenarioRepository = {
 
   async create(tx: TransactionClient, input: Actor & { name: string; adjustments: ScenarioAdjustments }) {
     const name = input.name.trim();
-    if (name === "") throw new BusinessRuleError("Ponle un nombre al escenario.");
+    if (name === "") throw new BusinessRuleError("scenarioName");
     const base = await scenarioRepository.currentBase(tx, input.organizationId);
-    if (!base) throw new BusinessRuleError("Necesitas un presupuesto vigente para simular un escenario.");
+    if (!base) throw new BusinessRuleError("scenarioNeedsBudget");
     const known = new Set(base.categories.map((c) => c.categoryId));
     const adjustments = adjustmentsSchema.parse({
       incomeDeltaCents: input.adjustments.incomeDeltaCents,
@@ -127,7 +127,7 @@ export const scenarioRepository = {
 
   async delete(tx: TransactionClient, input: Actor & { id: string }) {
     const scenario = await tx.scenario.findFirst({ where: { id: input.id, organizationId: input.organizationId } });
-    if (!scenario) throw new RecordNotFoundError("el escenario");
+    if (!scenario) throw new RecordNotFoundError("scenario");
     await tx.scenario.delete({ where: { id: scenario.id } });
     await recordAudit(tx, {
       organizationId: input.organizationId,

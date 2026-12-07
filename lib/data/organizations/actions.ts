@@ -4,18 +4,20 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { ROLE_LABELS, ROLES } from "@/lib/core/permissions";
-import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
+import { ROLES } from "@/lib/core/permissions";
+import { actionError, validationError, type ActionState, ruleError } from "@/lib/data/action-result";
 import { ACTIVE_ORG_COOKIE } from "@/lib/data/auth/active-organization";
 import { authorize } from "@/lib/data/auth/authorize";
 import { sendEmail } from "@/lib/data/email/send-email";
 import { INVITATION_TTL_DAYS, organizationRepository } from "@/lib/data/repositories/organization-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export type { ActionState };
 
-const roleSchema = z.enum(ROLES, { error: "Elige un rol." });
-const idSchema = z.string().min(1, "Falta el identificador.");
+const roleSchema = z.enum(ROLES, { error: "selectRole" });
+const idSchema = z.string().min(1, "missingId");
 
 async function setActiveOrganization(organizationId: string) {
   (await cookies()).set(ACTIVE_ORG_COOKIE, organizationId, {
@@ -44,7 +46,7 @@ export async function createOrganizationAction(_prev: ActionState, formData: For
   const access = await authorize(null);
   if (!access.ok) return access.state;
   const { context } = access;
-  const name = z.string().trim().min(1, "Escribe el nombre de la empresa.").max(80).safeParse(formData.get("name"));
+  const name = z.string().trim().min(1, "companyName").max(80).safeParse(formData.get("name"));
   if (!name.success) return validationError(name.error.issues);
 
   let organizationId: string;
@@ -77,7 +79,7 @@ export async function inviteMemberAction(_prev: InviteState, formData: FormData)
   if (!access.ok) return access.state;
   const { context } = access;
   const parsed = z
-    .object({ email: z.string().trim().toLowerCase().email("Escribe un email válido."), role: roleSchema })
+    .object({ email: z.string().trim().toLowerCase().email("validEmail"), role: roleSchema })
     .safeParse({ email: formData.get("email"), role: formData.get("role") });
   if (!parsed.success) return validationError(parsed.error.issues);
 
@@ -85,7 +87,7 @@ export async function inviteMemberAction(_prev: InviteState, formData: FormData)
   try {
     origin = await appOrigin();
   } catch (error) {
-    return actionError(error, "No se pudo crear la invitación: falta configurar la URL pública de la app.");
+    return actionError(error, "inviteNoPublicUrl");
   }
 
   let token: string;
@@ -102,10 +104,13 @@ export async function inviteMemberAction(_prev: InviteState, formData: FormData)
   // existe igual y el enlace se muestra para compartirlo a mano.
   let emailSent = true;
   try {
+    // En el idioma de quien invita: la persona invitada puede no tener cuenta todavía.
+    const { d } = await getI18n();
+    const params = { org: context.organizationName, inviter: context.email, role: d.common.roles[parsed.data.role], days: INVITATION_TTL_DAYS, link };
     await sendEmail({
       to: parsed.data.email,
-      subject: `Te invitaron a ${context.organizationName} — Gestión Presupuestaria`,
-      text: `${context.email} te invitó a ${context.organizationName} como ${ROLE_LABELS[parsed.data.role]}.\n\nAcepta la invitación (vence en ${INVITATION_TTL_DAYS} días):\n${link}\n\nSi no esperabas este correo, ignóralo.`,
+      subject: interpolate(d.organizations.email.subject, params),
+      text: interpolate(d.organizations.email.text, params),
       devLog: `[invitación] Enlace para ${parsed.data.email}: ${link}`,
     });
   } catch (error) {
@@ -180,7 +185,7 @@ export async function acceptInvitationAction(_prev: ActionState, formData: FormD
   if (!access.ok) return access.state;
   const { context } = access;
   const token = z.string().min(1).safeParse(formData.get("token"));
-  if (!token.success) return { error: "Falta el enlace de la invitación." };
+  if (!token.success) return ruleError("missingInviteLink");
 
   let organizationId: string;
   try {

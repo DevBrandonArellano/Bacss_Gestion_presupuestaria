@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import type { ForecastBase } from "@/lib/core/scenarios/forecast";
 import { simulateScenario, type ScenarioAdjustments, type ScenarioBase } from "@/lib/core/scenarios/simulate";
 import { createScenarioAction, type ActionState } from "@/lib/data/scenarios/actions";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 const initialState: ActionState = {};
 
@@ -23,6 +24,8 @@ function num(value: string): number {
 /** Arma un escenario y muestra el resultado en vivo (el motor es puro: corre igual en el navegador y al guardar). */
 export function ScenarioBuilder({ base, forecastBase }: { base: ScenarioBase; forecastBase: ForecastBase }) {
   const [state, formAction, isPending] = useActionState(createScenarioAction, initialState);
+  const { d } = useI18n();
+  const t = d.scenarios.builder;
   const [income, setIncome] = useState("");
   const [rows, setRows] = useState<Record<string, { percent: string; extra: string }>>({});
 
@@ -45,26 +48,26 @@ export function ScenarioBuilder({ base, forecastBase }: { base: ScenarioBase; fo
 
   return (
     <form action={formAction} className="flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
-      <FormHeading icon={<FlaskConical />} title="Nuevo escenario" description="Cambia los valores y mira el efecto al instante. Nada se mueve hasta que tú lo decidas." />
+      <FormHeading icon={<FlaskConical />} title={t.title} description={t.description} />
       <input type="hidden" name="adjustments" value={JSON.stringify(adjustments)} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="name">Nombre</Label>
-          <Input id="name" name="name" placeholder="Recortar salidas" maxLength={80} required />
+          <Label htmlFor="name">{t.name}</Label>
+          <Input id="name" name="name" placeholder={t.namePlaceholder} maxLength={80} required />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="incomeDelta">Ingreso adicional (o menos ingreso, en negativo)</Label>
+          <Label htmlFor="incomeDelta">{t.income}</Label>
           <Input id="incomeDelta" inputMode="decimal" value={income} onChange={(e) => setIncome(e.target.value)} placeholder="0" />
         </div>
       </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold">Ajustes por categoría</legend>
+        <legend className="mb-2 text-sm font-semibold">{t.byCategory}</legend>
         {base.categories.map((category) => (
           <div key={category.categoryId} className="grid grid-cols-1 items-end gap-3 rounded-2xl p-3 neu-inset-sm sm:grid-cols-[1fr_10rem_10rem]">
             <span className="text-sm font-semibold">{category.name}</span>
             <div className="flex flex-col gap-1">
               <Label htmlFor={`pct-${category.categoryId}`} className="text-xs">
-                Presupuesto ±%<span className="sr-only"> ({category.name})</span>
+                {t.percent}<span className="sr-only"> ({category.name})</span>
               </Label>
               <Input
                 id={`pct-${category.categoryId}`}
@@ -76,7 +79,7 @@ export function ScenarioBuilder({ base, forecastBase }: { base: ScenarioBase; fo
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor={`extra-${category.categoryId}`} className="text-xs">
-                Gasto extra<span className="sr-only"> ({category.name})</span>
+                {t.extra}<span className="sr-only"> ({category.name})</span>
               </Label>
               <Input
                 id={`extra-${category.categoryId}`}
@@ -89,8 +92,8 @@ export function ScenarioBuilder({ base, forecastBase }: { base: ScenarioBase; fo
           </div>
         ))}
       </fieldset>
-      <section aria-label="Resultado del escenario">
-        <ScenarioTable result={result} caption="Resultado del escenario" />
+      <section aria-label={t.result}>
+        <ScenarioTable result={result} caption={t.result} />
       </section>
       <ForecastPanel base={forecastBase} adjustments={adjustments} />
       {state.error ? (
@@ -99,7 +102,7 @@ export function ScenarioBuilder({ base, forecastBase }: { base: ScenarioBase; fo
         </p>
       ) : null}
       <Button type="submit" disabled={isPending} size="lg" className="w-fit">
-        {isPending ? "Guardando..." : "Guardar escenario"}
+        {isPending ? d.common.saving : t.save}
       </Button>
     </form>
   );

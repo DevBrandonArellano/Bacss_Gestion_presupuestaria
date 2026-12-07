@@ -9,9 +9,19 @@ export interface ParsedReportFilters extends ReportFilters {
   /** Valores tal como van en el formulario y en los enlaces (`YYYY-MM-DD`). */
   fromIso: string;
   toIso: string;
-  /** Aviso cuando hubo que corregir lo que venía en la URL. */
+  /** Aviso cuando hubo que corregir lo que venía en la URL (en español, para registros y tests). */
   notice: string | null;
+  /** El mismo aviso como clave de `d.reports.notices`, para mostrarlo en el idioma de quien mira. */
+  noticeCode: ReportNoticeCode | null;
 }
+
+export type ReportNoticeCode = "invalidDate" | "swapped" | "tooLong";
+
+const NOTICES: Record<ReportNoticeCode, string> = {
+  invalidDate: "Una de las fechas no era válida y se usó el valor por defecto.",
+  swapped: "La fecha inicial era posterior a la final: se intercambiaron.",
+  tooLong: "El período máximo es de 5 años: se recortó el inicio.",
+};
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -28,15 +38,15 @@ export function parseReportFilters(params: Record<string, string | string[] | un
   const rawTo = first(params.hasta);
   let from = (rawFrom && parseDateOnly(rawFrom)) || defaultFrom;
   let to = (rawTo && parseDateOnly(rawTo)) || today;
-  let notice: string | null = null;
-  if ((rawFrom && !parseDateOnly(rawFrom)) || (rawTo && !parseDateOnly(rawTo))) notice = "Una de las fechas no era válida y se usó el valor por defecto.";
+  let noticeCode: ReportNoticeCode | null = null;
+  if ((rawFrom && !parseDateOnly(rawFrom)) || (rawTo && !parseDateOnly(rawTo))) noticeCode = "invalidDate";
   if (from > to) {
     [from, to] = [to, from];
-    notice = "La fecha inicial era posterior a la final: se intercambiaron.";
+    noticeCode = "swapped";
   }
   if ((to.getTime() - from.getTime()) / 86_400_000 > MAX_RANGE_DAYS) {
     from = new Date(to.getTime() - MAX_RANGE_DAYS * 86_400_000);
-    notice = "El período máximo es de 5 años: se recortó el inicio.";
+    noticeCode = "tooLong";
   }
   const id = (value: string | undefined) => (value && /^[0-9a-f-]{36}$/i.test(value) ? value : null);
   return {
@@ -46,7 +56,8 @@ export function parseReportFilters(params: Record<string, string | string[] | un
     toIso: iso(to),
     accountId: id(first(params.cuenta)),
     categoryId: id(first(params.categoria)),
-    notice,
+    notice: noticeCode ? NOTICES[noticeCode] : null,
+    noticeCode,
   };
 }
 

@@ -43,9 +43,7 @@ export interface DeleteBudgetInput {
 
 export class BudgetAllocationExceedsTotalError extends BusinessRuleError {
   constructor(public readonly excessCents: Cents) {
-    super(
-      `El presupuesto asignado supera el presupuesto global en $${fromCents(excessCents).toFixed(2)}.`,
-    );
+    super("allocationExceeds", { amount: { cents: excessCents } });
     this.name = "BudgetAllocationExceedsTotalError";
   }
 }
@@ -66,7 +64,7 @@ function snapshot(budget: BudgetWithAllocations) {
 
 function assertValidFields(fields: BudgetFields, allocationAmounts: number[]): Cents[] {
   if (fields.endDate <= fields.startDate) {
-    throw new BusinessRuleError("La fecha final debe ser posterior a la inicial.");
+    throw new BusinessRuleError("endAfterStart");
   }
   const allocationCents = allocationAmounts.map((amount) => toCents(amount));
   const validation = validateAllocations({
@@ -81,14 +79,14 @@ function assertValidFields(fields: BudgetFields, allocationAmounts: number[]): C
 /** Solo categorías de gasto de primer nivel: los gastos de subcategorías suman en su padre. */
 async function assertAllocatableCategories(tx: TransactionClient, organizationId: string, categoryIds: string[]) {
   if (new Set(categoryIds).size !== categoryIds.length) {
-    throw new BusinessRuleError("Una categoría aparece más de una vez en las asignaciones.");
+    throw new BusinessRuleError("allocationDuplicate");
   }
   const found = await tx.category.findMany({
     where: { id: { in: categoryIds }, organizationId, kind: "EXPENSE", parentCategoryId: null },
     select: { id: true },
   });
   if (found.length !== categoryIds.length) {
-    throw new OwnershipError("Alguna categoría asignada no existe o no es una categoría de gasto principal.");
+    throw new OwnershipError("allocationInvalid");
   }
 }
 
@@ -97,7 +95,7 @@ async function findOwned(tx: TransactionClient, organizationId: string, id: stri
     where: { id, organizationId },
     include: { allocations: { include: { category: true } } },
   });
-  if (!budget) throw new RecordNotFoundError("el presupuesto");
+  if (!budget) throw new RecordNotFoundError("budget");
   return budget;
 }
 
@@ -222,9 +220,7 @@ export const budgetRepository = {
       where: { OR: [{ fromId: { in: allocationIds } }, { toId: { in: allocationIds } }] },
     });
     if (reallocations > 0) {
-      throw new BusinessRuleError(
-        "Este presupuesto tiene redistribuciones registradas en el historial de auditoría y no se puede eliminar.",
-      );
+      throw new BusinessRuleError("budgetHasReallocations");
     }
     await tx.budget.delete({ where: { id: before.id } });
     await recordAudit(tx, {

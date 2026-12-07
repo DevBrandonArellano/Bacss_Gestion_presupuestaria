@@ -17,7 +17,7 @@ interface NotificationRef {
 
 async function findOwned(tx: TransactionClient, { userId, id }: NotificationRef) {
   const notification = await tx.notification.findFirst({ where: { id, userId } });
-  if (!notification) throw new RecordNotFoundError("la notificación");
+  if (!notification) throw new RecordNotFoundError("notification");
   return notification;
 }
 

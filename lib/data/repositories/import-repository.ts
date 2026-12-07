@@ -46,12 +46,12 @@ export interface CategoryRuleView {
 
 function parseWithinLimits(text: string): string[][] {
   if (new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) {
-    throw new BusinessRuleError(`El archivo supera el máximo de ${MAX_IMPORT_BYTES / 1000} KB.`);
+    throw new BusinessRuleError("importTooLarge", { kb: MAX_IMPORT_BYTES / 1000 });
   }
   const rows = parseCsv(text);
-  if (rows.length === 0) throw new BusinessRuleError("El archivo está vacío.");
+  if (rows.length === 0) throw new BusinessRuleError("importEmpty");
   if (rows.length > MAX_IMPORT_ROWS + 1) {
-    throw new BusinessRuleError(`El archivo tiene más de ${MAX_IMPORT_ROWS} filas. Divídelo en partes.`);
+    throw new BusinessRuleError("importTooManyRows", { max: MAX_IMPORT_ROWS });
   }
   return rows;
 }
@@ -73,7 +73,7 @@ async function existingFingerprints(tx: TransactionClient, organizationId: strin
 
 async function ownedCategory(tx: TransactionClient, organizationId: string, id: string): Promise<Category> {
   const category = await tx.category.findFirst({ where: { id, organizationId } });
-  if (!category) throw new OwnershipError("La categoría seleccionada no existe.");
+  if (!category) throw new OwnershipError("categoryNotFound");
   return category;
 }
 
@@ -95,7 +95,7 @@ export const categoryRuleRepository = {
 
   async create(tx: TransactionClient, input: Actor & { pattern: string; categoryId: string }) {
     const pattern = input.pattern.trim();
-    if (pattern === "") throw new BusinessRuleError("Escribe el texto a buscar en la descripción.");
+    if (pattern === "") throw new BusinessRuleError("patternRequired");
     await ownedCategory(tx, input.organizationId, input.categoryId);
     const rule = await tx.categoryRule.create({
       data: { organizationId: input.organizationId, matchPattern: pattern, categoryId: input.categoryId },
@@ -113,7 +113,7 @@ export const categoryRuleRepository = {
 
   async delete(tx: TransactionClient, input: Actor & { id: string }) {
     const rule = await tx.categoryRule.findFirst({ where: { id: input.id, organizationId: input.organizationId } });
-    if (!rule) throw new RecordNotFoundError("la regla de categoría");
+    if (!rule) throw new RecordNotFoundError("categoryRule");
     await tx.categoryRule.delete({ where: { id: rule.id } });
     await recordAudit(tx, {
       organizationId: input.organizationId,
@@ -165,13 +165,11 @@ export const importRepository = {
         row.suggestedCategoryId ??
         (kind === "EXPENSE" ? input.defaultExpenseCategoryId : input.defaultIncomeCategoryId);
       if (!categoryId) {
-        throw new BusinessRuleError(
-          `La línea ${row.line} es un ${kind === "EXPENSE" ? "gasto" : "ingreso"} sin categoría: elige una categoría por defecto o una para esa fila.`,
-        );
+        throw new BusinessRuleError(kind === "EXPENSE" ? "importLineNoCategoryExpense" : "importLineNoCategoryIncome", { line: row.line });
       }
       const category = await resolve(categoryId);
       if (category.kind !== kind) {
-        throw new BusinessRuleError(`La categoría de la línea ${row.line} no corresponde a un ${kind === "EXPENSE" ? "gasto" : "ingreso"}.`);
+        throw new BusinessRuleError(kind === "EXPENSE" ? "importLineWrongKindExpense" : "importLineWrongKindIncome", { line: row.line });
       }
       const common = {
         organizationId: input.organizationId,

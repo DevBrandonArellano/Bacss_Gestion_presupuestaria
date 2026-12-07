@@ -56,7 +56,7 @@ async function validateReferences(tx: TransactionClient, organizationId: string,
 
 async function findOwned(tx: TransactionClient, organizationId: string, id: string) {
   const expense = await tx.expense.findFirst({ where: { id, organizationId } });
-  if (!expense) throw new RecordNotFoundError("el gasto");
+  if (!expense) throw new RecordNotFoundError("expense");
   return expense;
 }
 

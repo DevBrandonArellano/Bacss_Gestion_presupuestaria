@@ -4,11 +4,13 @@ import { useEffect } from "react";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconBubble } from "@/components/ui/icon-bubble";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
+  const t = useI18n().d.common.system;
 
   return (
     <div className="flex min-h-[70vh] flex-1 items-center justify-center p-8">
@@ -16,12 +18,12 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         <IconBubble size="lg" color="var(--color-status-critical)">
           <CloudOff />
         </IconBubble>
-        <h1 className="text-xl font-extrabold">Algo salió mal</h1>
+        <h1 className="text-xl font-extrabold">{t.errorTitle}</h1>
         <p className="text-sm text-muted-foreground">
-          No pudimos completar esta acción. Puede ser un problema temporal de conexión — intenta de nuevo.
+          {t.errorText}
         </p>
         <Button type="button" size="lg" onClick={reset}>
-          Reintentar
+          {t.retry}
         </Button>
       </div>
     </div>

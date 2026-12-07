@@ -29,25 +29,6 @@ const MATRIX: Record<Role, readonly Permission[]> = {
   VIEWER: [],
 };
 
-export const ROLE_LABELS: Record<Role, string> = {
-  OWNER: "Propietario",
-  ADMIN: "Administrador",
-  FINANCE: "Finanzas",
-  MANAGER: "Responsable",
-  EMPLOYEE: "Empleado",
-  VIEWER: "Visor",
-};
-
-export const PERMISSION_LABELS: Record<Permission, string> = {
-  "movements:write": "registrar o cambiar movimientos",
-  "budgets:write": "cambiar presupuestos",
-  "catalog:write": "cambiar cuentas, categorías y reglas",
-  "goals:write": "cambiar metas",
-  "scenarios:write": "guardar o borrar escenarios",
-  "members:manage": "gestionar miembros e invitaciones",
-  "audit:read": "ver la auditoría",
-};
-
 export function can(role: Role, permission: Permission): boolean {
   return MATRIX[role].includes(permission);
 }

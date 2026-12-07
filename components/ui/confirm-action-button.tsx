@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/data/action-result";
 
@@ -21,11 +22,12 @@ export function ConfirmActionButton({
   id,
   children,
   confirm,
-  confirmLabel = "Sí, continuar",
+  confirmLabel,
   variant = "outline",
 }: ConfirmActionButtonProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const [asking, setAsking] = useState(false);
+  const { d } = useI18n();
 
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
@@ -39,16 +41,16 @@ export function ConfirmActionButton({
           <p className="max-w-prose text-sm text-muted-foreground">{confirm}</p>
           <div className="flex gap-2">
             <Button type="submit" size="sm" variant={variant === "destructive" ? "destructive" : "default"} disabled={isPending}>
-              {isPending ? "Procesando…" : confirmLabel}
+              {isPending ? d.common.processing : (confirmLabel ?? d.common.yesContinue)}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(false)} disabled={isPending}>
-              Cancelar
+              {d.common.cancel}
             </Button>
           </div>
         </>
       ) : (
         <Button type="submit" variant={variant} size="sm" disabled={isPending}>
-          {isPending ? "Procesando…" : children}
+          {isPending ? d.common.processing : children}
         </Button>
       )}
       {state.error ? (

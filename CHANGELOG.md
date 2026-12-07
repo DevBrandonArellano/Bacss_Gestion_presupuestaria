@@ -7,6 +7,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **La aplicación en inglés, francés y portugués**, además de español. Elige
+  el idioma con el selector de la barra superior (o en la pantalla de
+  ingreso); se recuerda en tu cuenta. Si nunca eligiste, se usa el idioma de
+  tu navegador. Los montos siguen en dólares, con los separadores y el formato
+  de fecha de cada idioma. Las alertas y los correos de notificación también
+  te llegan en tu idioma.
 - **Proyección a futuro** en Escenarios: mira cómo quedaría el saldo de tus
   cuentas dentro de 3, 6, 9 o 12 meses, mes a mes, con un gráfico y una tabla.
   Suma tus movimientos recurrentes en sus fechas y tu promedio de gastos e

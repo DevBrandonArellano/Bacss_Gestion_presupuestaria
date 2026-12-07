@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adjustmentsSchema } from "@/lib/core/scenarios/adjustments-schema";
-import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
+import { actionError, validationError, type ActionState, ruleError } from "@/lib/data/action-result";
 import { authorize } from "@/lib/data/auth/authorize";
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -24,7 +24,7 @@ export async function createScenarioAction(_prev: ActionState, formData: FormDat
   const access = await authorize("scenarios:write");
   if (!access.ok) return access.state;
   const { context } = access;
-  const name = z.string().trim().min(1, "Ponle un nombre al escenario.").max(80).safeParse(formData.get("name"));
+  const name = z.string().trim().min(1, "scenarioName").max(80).safeParse(formData.get("name"));
   if (!name.success) return validationError(name.error.issues);
   const adjustments = adjustmentsSchema.safeParse(parseJson(formData.get("adjustments")));
   if (!adjustments.success) return validationError(adjustments.error.issues);
@@ -52,7 +52,7 @@ export async function deleteScenarioAction(_prev: ActionState, formData: FormDat
   if (!access.ok) return access.state;
   const { context } = access;
   const id = z.string().min(1).safeParse(formData.get("id"));
-  if (!id.success) return { error: "Falta el identificador del escenario." };
+  if (!id.success) return ruleError("missingId");
 
   try {
     await withOrgContext(context.organizationId, (tx) =>

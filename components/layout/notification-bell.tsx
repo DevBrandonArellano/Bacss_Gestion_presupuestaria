@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import { getI18n } from "@/lib/i18n/server";
+import { plural } from "@/lib/i18n/translate";
 
 /** Campana de la barra superior: enlaza a la bandeja y muestra cuántas hay sin leer. */
-export function NotificationBell({ unreadCount }: { unreadCount: number }) {
-  const label = unreadCount === 0 ? "Notificaciones" : `Notificaciones (${unreadCount} sin leer)`;
+export async function NotificationBell({ unreadCount }: { unreadCount: number }) {
+  const { locale, d } = await getI18n();
+  const label = unreadCount === 0 ? d.shell.bell.none : plural(locale, d.shell.bell.unread, unreadCount);
   return (
     <Link
       href="/notificaciones"

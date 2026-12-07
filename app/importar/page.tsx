@@ -16,12 +16,16 @@ import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { categoryRuleRepository } from "@/lib/data/repositories/import-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export default async function ImportPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canImport = can(context.role, "movements:write");
   const canEditRules = can(context.role, "catalog:write");
+  const { d } = await getI18n();
+  const t = d.importer;
 
   const [accounts, categories, rules] = await withOrgContext(context.organizationId, async (tx) => [
     await accountRepository.listOptions(tx, context.organizationId),
@@ -38,14 +42,14 @@ export default async function ImportPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Importar"
-        description={`Carga movimientos desde el CSV de tu banco (hasta ${MAX_IMPORT_ROWS} filas). Los duplicados se detectan solos.`}
+        title={t.title}
+        description={interpolate(t.description, { max: MAX_IMPORT_ROWS })}
         icon={<FileUp />}
       />
       {!canImport ? (
         <ReadOnlyNotice role={context.role} permission="movements:write" />
       ) : accounts.length === 0 ? (
-        <EmptyState icon={<FileUp />}>Primero crea una cuenta en Cuentas: cada extracto pertenece a una.</EmptyState>
+        <EmptyState icon={<FileUp />}>{t.needAccount}</EmptyState>
       ) : (
         <ImportWizard accounts={accounts} categories={categoryGroups} />
       )}
@@ -53,27 +57,26 @@ export default async function ImportPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Reglas de categoría</CardTitle>
+            <CardTitle>{t.rulesTitle}</CardTitle>
             <CardDescription>
-              Al importar, una fila cuya descripción contiene el texto recibe esa categoría (sin distinguir mayúsculas ni
-              tildes; gana la regla más específica).
+              {t.rulesDescription}
             </CardDescription>
           </div>
         </CardHeader>
         {canEditRules ? <CategoryRuleForm categories={categoryGroups} /> : null}
         {rules.length === 0 ? (
-          <EmptyState icon={<Tags />}>Sin reglas todavía.</EmptyState>
+          <EmptyState icon={<Tags />}>{t.rulesEmpty}</EmptyState>
         ) : (
-          <ul className="flex flex-col gap-2" aria-label="Reglas de categoría">
+          <ul className="flex flex-col gap-2" aria-label={t.rulesTitle}>
             {rules.map((rule) => (
               <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 neu-inset-sm">
                 <span className="text-sm">
                   «<strong>{rule.pattern}</strong>» → {rule.categoryName}{" "}
-                  <span className="text-xs text-muted-foreground">({rule.kind === "EXPENSE" ? "gasto" : "ingreso"})</span>
+                  <span className="text-xs text-muted-foreground">({rule.kind === "EXPENSE" ? t.ruleExpense : t.ruleIncome})</span>
                 </span>
                 {canEditRules ? (
                   <ConfirmActionButton action={deleteCategoryRuleAction} id={rule.id} variant="ghost">
-                    <Trash2 aria-hidden /> Borrar
+                    <Trash2 aria-hidden /> {t.delete}
                   </ConfirmActionButton>
                 ) : null}
               </li>

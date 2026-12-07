@@ -6,6 +6,25 @@
 
 ## 2026-12-06
 
+### F14 · Interfaz en cuatro idiomas (rama `feat/ui-neumorfismo`)
+- `lib/i18n`: idiomas es/en/fr/pt; cookie `locale` (httpOnly) con respaldo en
+  `Accept-Language`; las URLs no cambian. `getI18n()` en el servidor,
+  `useI18n()` en el cliente (el navegador solo recibe el diccionario activo).
+  Formatos por idioma (`f.money`, `f.date`, `f.relative`…), moneda siempre USD.
+- Textos por sección en `lib/i18n/messages/*` con `defineMessages` (el español
+  define el tipo; los otros idiomas no compilan si falta una clave).
+- Errores de dominio con clave + parámetros (`DomainError.translate`); Zod con
+  claves; los motores de alertas, recomendaciones e importación emiten
+  `code`/`params` y conservan el texto en español (`message`, `error`).
+- Migración `8_i18n`: `users.locale` (se guarda al elegir) y
+  `notifications.messageData` (la bandeja se arma en el idioma de quien lee; las
+  antiguas muestran el texto guardado). Correos de alertas en el idioma de cada
+  miembro; verificación e invitación en el de quien la dispara.
+- Selector con `useId` (había dos `id="locale"` en el shell).
+- Evidencia: `lib/i18n/__tests__/dictionary.test.ts` (paridad de claves y
+  marcadores en los 4 idiomas; español = texto de los motores), E2E
+  `language.spec.ts`; specs existentes sin cambios (español idéntico).
+
 ### F13 · Proyección multi-mes y selector de tema (rama `feat/ui-neumorfismo`)
 - Motor puro `lib/core/scenarios/forecast.ts`: ventanas de un mes desde hoy,
   ocurrencias de reglas activas desde `nextRunDate` (con `nextOccurrenceAfter`),

@@ -4,7 +4,6 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmOccurrenceForm } from "@/components/recurring/confirm-occurrence-form";
 import { RecurringForm } from "@/components/recurring/recurring-form";
-import { FREQUENCY_LABEL } from "@/components/recurring/recurring-meta";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,8 +21,10 @@ import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { recurringRepository } from "@/lib/data/repositories/recurring-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney, toDateInputValue, todayDateOnly } from "@/lib/format";
+import { toDateInputValue, todayDateOnly } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 const TYPE_META = {
   EXPENSE: { icon: <ArrowUpCircle />, color: "var(--color-chart-2)", sign: "−" },
@@ -35,6 +36,8 @@ export default async function RecurringPage() {
   if (!context) redirect("/login");
   const canEditRules = can(context.role, "catalog:write");
   const canConfirm = can(context.role, "movements:write");
+  const { d, f } = await getI18n();
+  const t = d.recurring;
 
   const [rules, pending, categories, accounts] = await withOrgContext(context.organizationId, async (tx) => [
     await recurringRepository.list(tx, context.organizationId),
@@ -51,8 +54,8 @@ export default async function RecurringPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Recurrentes"
-        description="Gastos e ingresos que se repiten. Se generan cada día a primera hora."
+        title={t.title}
+        description={t.description}
         icon={<Repeat />}
       />
 
@@ -60,11 +63,11 @@ export default async function RecurringPage() {
         <Card>
           <CardHeader>
             <div className="flex flex-col gap-0.5">
-              <CardTitle>Por confirmar ({pending.length})</CardTitle>
-              <CardDescription>Revisa el monto y confirma, u omite si esta vez no aplica.</CardDescription>
+              <CardTitle>{interpolate(t.pendingTitle, { count: pending.length })}</CardTitle>
+              <CardDescription>{t.pendingDescription}</CardDescription>
             </div>
           </CardHeader>
-          <ul className="flex flex-col gap-2" aria-label="Movimientos por confirmar">
+          <ul className="flex flex-col gap-2" aria-label={t.pendingList}>
             {pending.map((occurrence) => {
               const meta = TYPE_META[occurrence.type];
               return (
@@ -74,15 +77,15 @@ export default async function RecurringPage() {
                       icon={<CalendarClock />}
                       iconColor={meta.color}
                       title={occurrence.description}
-                      meta={`${occurrence.type === "EXPENSE" ? "Gasto" : "Ingreso"} del ${formatDate(occurrence.dueDate)}`}
-                      amount={`${meta.sign}${formatMoney(occurrence.amount)}`}
+                      meta={interpolate(occurrence.type === "EXPENSE" ? t.expenseOn : t.incomeOn, { date: f.date(occurrence.dueDate) })}
+                      amount={`${meta.sign}${f.money(occurrence.amount)}`}
                     />
                   </div>
                   {canConfirm ? (
                   <div className="flex flex-wrap items-start gap-2">
                     <ConfirmOccurrenceForm id={occurrence.id} amount={occurrence.amount} label={occurrence.description} />
                     <ConfirmActionButton action={skipOccurrenceAction} id={occurrence.id} variant="ghost">
-                      <SkipForward aria-hidden /> Omitir
+                      <SkipForward aria-hidden /> {t.skip}
                     </ConfirmActionButton>
                   </div>
                   ) : null}
@@ -105,13 +108,13 @@ export default async function RecurringPage() {
       )}
 
       {rules.length === 0 ? (
-        <EmptyState icon={<Repeat />}>Todavía no tienes reglas recurrentes.</EmptyState>
+        <EmptyState icon={<Repeat />}>{t.empty}</EmptyState>
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Reglas</CardTitle>
+            <CardTitle>{t.rules}</CardTitle>
           </CardHeader>
-          <ul className="flex flex-col gap-2" aria-label="Reglas recurrentes">
+          <ul className="flex flex-col gap-2" aria-label={t.rulesList}>
             {rules.map((rule) => {
               const meta = TYPE_META[rule.type];
               return (
@@ -124,31 +127,31 @@ export default async function RecurringPage() {
                       icon={meta.icon}
                       iconColor={meta.color}
                       title={rule.description}
-                      meta={`${FREQUENCY_LABEL[rule.frequency]} · ${rule.categoryName} · ${rule.accountName} · ${
-                        rule.isActive ? `próxima: ${formatDate(rule.nextRunDate)}` : "en pausa"
-                      }${rule.autoConfirm ? "" : " · pide confirmación"}`}
-                      amount={`${meta.sign}${formatMoney(rule.amount)}`}
+                      meta={`${t.frequencies[rule.frequency]} · ${rule.categoryName} · ${rule.accountName} · ${
+                        rule.isActive ? interpolate(t.next, { date: f.date(rule.nextRunDate) }) : t.paused
+                      }${rule.autoConfirm ? "" : t.asks}`}
+                      amount={`${meta.sign}${f.money(rule.amount)}`}
                     />
                   </div>
                   {canEditRules ? (
                   <div className="flex flex-wrap gap-2">
                     {rule.isActive ? (
                       <ConfirmActionButton action={pauseRecurringRuleAction} id={rule.id} variant="ghost">
-                        <Pause aria-hidden /> Pausar
+                        <Pause aria-hidden /> {t.pause}
                       </ConfirmActionButton>
                     ) : (
                       <ConfirmActionButton action={resumeRecurringRuleAction} id={rule.id} variant="ghost">
-                        <Play aria-hidden /> Reanudar
+                        <Play aria-hidden /> {t.resume}
                       </ConfirmActionButton>
                     )}
                     <ConfirmActionButton
                       action={deleteRecurringRuleAction}
                       id={rule.id}
                       variant="ghost"
-                      confirm="Se borra la regla; los movimientos que ya generó se conservan."
-                      confirmLabel="Sí, eliminar regla"
+                      confirm={t.deleteConfirm}
+                      confirmLabel={t.deleteYes}
                     >
-                      <Trash2 aria-hidden /> Eliminar
+                      <Trash2 aria-hidden /> {t.delete}
                     </ConfirmActionButton>
                   </div>
                   ) : null}

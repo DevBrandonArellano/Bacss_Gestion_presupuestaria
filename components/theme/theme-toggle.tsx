@@ -3,12 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
-const OPTIONS: { value: "light" | "dark" | "system"; label: string; icon: LucideIcon }[] = [
-  { value: "light", label: "Claro", icon: Sun },
-  { value: "dark", label: "Oscuro", icon: Moon },
-  { value: "system", label: "Sistema", icon: Monitor },
+const OPTIONS: { value: "light" | "dark" | "system"; icon: LucideIcon }[] = [
+  { value: "light", icon: Sun },
+  { value: "dark", icon: Moon },
+  { value: "system", icon: Monitor },
 ];
 
 const subscribe = () => () => {};
@@ -21,13 +22,15 @@ const subscribe = () => () => {};
  */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { d } = useI18n();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   const active = mounted ? (theme ?? "system") : null;
 
   return (
-    <div role="group" aria-label="Tema" className="inline-flex items-center gap-1 rounded-full p-1 neu-inset-sm">
-      {OPTIONS.map(({ value, label, icon: Icon }) => {
+    <div role="group" aria-label={d.shell.theme.group} className="inline-flex items-center gap-1 rounded-full p-1 neu-inset-sm">
+      {OPTIONS.map(({ value, icon: Icon }) => {
         const selected = active === value;
+        const label = d.shell.theme[value];
         return (
           <button
             key={value}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
+import { actionError, validationError, type ActionState, ruleError } from "@/lib/data/action-result";
 import type { Permission } from "@/lib/core/permissions";
 import { authorize } from "@/lib/data/auth/authorize";
 import { safeParseTemplate } from "@/lib/data/recurring/template";
@@ -12,11 +12,11 @@ import { todayDateOnly } from "@/lib/format";
 
 export type { ActionState };
 
-const idSchema = z.string().min(1, "Falta el identificador.");
+const idSchema = z.string().min(1, "missingId");
 
 const ruleSchema = z.object({
-  frequency: z.enum(["WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL"], { error: "Selecciona una frecuencia." }),
-  startDate: z.coerce.date({ error: "La fecha de inicio no es válida." }),
+  frequency: z.enum(["WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL"], { error: "selectFrequency" }),
+  startDate: z.coerce.date({ error: "startDateInvalid" }),
   autoConfirm: z.boolean(),
 });
 
@@ -35,7 +35,7 @@ export async function createRecurringRuleAction(_prev: ActionState, formData: Fo
   const { context } = access;
 
   const type = z.enum(["EXPENSE", "INCOME"]).safeParse(formData.get("type"));
-  if (!type.success) return { error: "Indica si es un gasto o un ingreso." };
+  if (!type.success) return ruleError("selectKind");
 
   const rawTemplate = {
     amount: Number(formData.get("amount")),
@@ -123,7 +123,7 @@ export async function skipOccurrenceAction(_prev: ActionState, formData: FormDat
 export async function confirmOccurrenceAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const amount = z.coerce
     .number()
-    .positive("El monto debe ser mayor que cero.")
+    .positive("amountPositive")
     .max(1_000_000_000)
     .nullable()
     .safeParse(formData.get("amount") || null);

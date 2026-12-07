@@ -10,15 +10,15 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 export type { ActionState };
 
 const incomeSchema = z.object({
-  accountId: z.string().min(1, "Selecciona una cuenta."),
-  categoryId: z.string().min(1, "Selecciona una categoría."),
-  amount: z.coerce.number().positive("El monto debe ser mayor a 0.").max(1_000_000_000, "El monto es demasiado grande."),
-  date: z.coerce.date({ error: "La fecha no es válida." }),
-  description: z.string().trim().min(1, "La descripción es obligatoria.").max(160),
+  accountId: z.string().min(1, "selectAccount"),
+  categoryId: z.string().min(1, "selectCategory"),
+  amount: z.coerce.number().positive("amountPositive").max(1_000_000_000, "amountTooLarge"),
+  date: z.coerce.date({ error: "dateInvalid" }),
+  description: z.string().trim().min(1, "descriptionRequired").max(160),
   notes: z.string().trim().max(500).optional().nullable(),
 });
 
-const idSchema = z.string().min(1, "Falta el identificador del ingreso.");
+const idSchema = z.string().min(1, "missingId");
 
 function parseIncome(formData: FormData) {
   return incomeSchema.safeParse({

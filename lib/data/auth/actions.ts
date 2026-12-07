@@ -8,22 +8,34 @@ import { safeNextPath } from "@/lib/core/safe-redirect";
 import { auth } from "@/lib/data/auth/auth";
 import { ensureUserProvisioned } from "@/lib/data/auth/ensure-user-provisioned";
 import { TOO_MANY_ATTEMPTS } from "@/lib/data/auth/auth-rate-limit";
+import { getI18n } from "@/lib/i18n/server";
+import { plural } from "@/lib/i18n/translate";
 
+// Los mensajes son claves de `auth.errors` (se traducen al responder).
 const credentialsSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Ingresa un email válido."),
-  password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres."),
+  email: z.string().trim().toLowerCase().email("invalidEmail"),
+  password: z.string().min(8, "shortPassword"),
 });
+
+type AuthErrorKey = "invalidEmail" | "shortPassword";
+
+async function invalidCredentials(issues: { message: string }[]): Promise<AuthActionState> {
+  const { d } = await getI18n();
+  const key = issues[0]?.message;
+  return { error: key === "invalidEmail" || key === "shortPassword" ? d.auth.errors[key as AuthErrorKey] : d.auth.errors.invalidData };
+}
 
 export interface AuthActionState {
   error?: string;
   pending?: boolean;
 }
 
-/** Mensaje de un error de Better Auth (lo usa el aviso de "demasiados intentos", que trae la espera). */
-function errorMessage(error: unknown): string | undefined {
-  if (!isAPIError(error)) return undefined;
-  const message = (error.body as { message?: unknown } | undefined)?.message;
-  return typeof message === "string" ? message : undefined;
+/** Aviso de "demasiados intentos" en el idioma de la persona, con la espera que trae el error. */
+async function tooManyMessage(error: unknown): Promise<string> {
+  const { locale, d } = await getI18n();
+  const seconds = isAPIError(error) ? (error.body as { retryAfterSeconds?: unknown } | undefined)?.retryAfterSeconds : undefined;
+  const minutes = Math.max(1, Math.ceil((typeof seconds === "number" ? seconds : 60) / 60));
+  return plural(locale, d.auth.errors.tooMany, minutes);
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -37,9 +49,7 @@ export async function signUp(_prev: AuthActionState, formData: FormData): Promis
     email: formData.get("email"),
     password: formData.get("password"),
   });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
-  }
+  if (!parsed.success) return invalidCredentials(parsed.error.issues);
 
   try {
     await auth.api.signUpEmail({
@@ -52,9 +62,9 @@ export async function signUp(_prev: AuthActionState, formData: FormData): Promis
       headers: await headers(),
     });
   } catch (error) {
-    if (errorCode(error) === TOO_MANY_ATTEMPTS) return { error: errorMessage(error) };
+    if (errorCode(error) === TOO_MANY_ATTEMPTS) return { error: await tooManyMessage(error) };
     if (errorCode(error)?.startsWith("USER_ALREADY_EXISTS")) {
-      return { error: "Ya existe una cuenta con ese email. Inicia sesión." };
+      return { error: (await getI18n()).d.auth.errors.alreadyExists };
     }
     throw error;
   }
@@ -69,9 +79,7 @@ export async function signIn(_prev: AuthActionState, formData: FormData): Promis
     email: formData.get("email"),
     password: formData.get("password"),
   });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
-  }
+  if (!parsed.success) return invalidCredentials(parsed.error.issues);
 
   let userId: string;
   try {
@@ -80,13 +88,9 @@ export async function signIn(_prev: AuthActionState, formData: FormData): Promis
     userId = result.user.id;
   } catch (error) {
     const code = errorCode(error);
-    if (code === TOO_MANY_ATTEMPTS) return { error: errorMessage(error) };
-    if (code === "EMAIL_NOT_VERIFIED") {
-      return { error: "Confirma tu email antes de entrar. Te reenviamos el enlace." };
-    }
-    if (code === "INVALID_EMAIL_OR_PASSWORD") {
-      return { error: "Email o contraseña incorrectos." };
-    }
+    if (code === TOO_MANY_ATTEMPTS) return { error: await tooManyMessage(error) };
+    if (code === "EMAIL_NOT_VERIFIED") return { error: (await getI18n()).d.auth.errors.notVerified };
+    if (code === "INVALID_EMAIL_OR_PASSWORD") return { error: (await getI18n()).d.auth.errors.wrongCredentials };
     throw error;
   }
 

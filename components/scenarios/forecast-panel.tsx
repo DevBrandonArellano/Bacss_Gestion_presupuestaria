@@ -16,22 +16,10 @@ import {
   type ForecastHorizon,
 } from "@/lib/core/scenarios/forecast";
 import type { ScenarioAdjustments } from "@/lib/core/scenarios/simulate";
-import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/i18n-provider";
+import { interpolate, plural } from "@/lib/i18n/translate";
 
-const SHORT = new Intl.DateTimeFormat("es", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-const LONG = new Intl.DateTimeFormat("es", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const money = (cents: number) => formatMoney(fromCents(cents));
-const months = (n: number) => `${n} ${n === 1 ? "mes" : "meses"}`;
 
 /**
  * Proyección del saldo a 3, 6, 9 o 12 meses con los ajustes del escenario
@@ -48,14 +36,18 @@ export function ForecastPanel({
   defaultHorizon?: ForecastHorizon;
 }) {
   const [horizon, setHorizon] = useState<ForecastHorizon>(defaultHorizon);
+  const { d, f, locale } = useI18n();
+  const t = d.scenarios.forecast;
+  const money = (cents: number) => f.money(fromCents(cents));
+  const months = (n: number) => plural(locale, t.months, n);
   const result = useMemo(
     () => forecast(base, adjustments, horizon),
     [base, adjustments, horizon],
   );
   const last = result.months[result.months.length - 1];
   const chartData = result.months.map((m) => ({
-    tick: SHORT.format(m.end),
-    label: `Mes ${m.month} · al ${LONG.format(m.end)}`,
+    tick: f.dayMonth(m.end),
+    label: interpolate(t.tooltipLabel, { month: m.month, date: f.dateMedium(m.end) }),
     balance: fromCents(m.balanceCents),
   }));
 
@@ -69,21 +61,20 @@ export function ForecastPanel({
         <div className="flex flex-col gap-0.5">
           <h3 id="forecast-title" className="flex items-center gap-2 font-bold">
             <CalendarRange aria-hidden className="size-4 text-primary" />{" "}
-            Proyección a futuro
+            {t.title}
           </h3>
           <p className="text-xs text-muted-foreground">
-            Saldo de tus cuentas mes a mes: tus recurrentes en sus fechas, más
-            tu promedio de gastos e ingresos variables
-            {base.variable.historyDays < 90
-              ? ` (con ${base.variable.historyDays} ${base.variable.historyDays === 1 ? "día" : "días"} de historial)`
-              : " de los últimos 90 días"}
-            . El ingreso adicional y el % por categoría se aplican cada mes; el
-            gasto extra, una sola vez.
+            {interpolate(t.intro, {
+              history:
+                base.variable.historyDays < 90
+                  ? plural(locale, t.historyDays, base.variable.historyDays)
+                  : t.history90,
+            })}
           </p>
         </div>
         <div
           role="group"
-          aria-label="Horizonte"
+          aria-label={t.horizon}
           className="grid w-full grid-cols-4 gap-1 rounded-full p-1 neu-inset-sm sm:inline-flex sm:w-auto sm:shrink-0 sm:items-center"
         >
           {FORECAST_HORIZONS.map((h) => (
@@ -100,26 +91,26 @@ export function ForecastPanel({
               )}
             >
               {h}
-              <span className="max-[400px]:sr-only"> meses</span>
+              <span className="max-[400px]:sr-only">{t.monthsSuffix}</span>
             </button>
           ))}
         </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Saldo hoy" value={money(base.startBalanceCents)} />
+        <Stat label={t.balanceToday} value={money(base.startBalanceCents)} />
         <Stat
-          label={`Saldo en ${months(horizon)}`}
+          label={interpolate(t.balanceIn, { months: months(horizon) })}
           value={money(last.balanceCents)}
           testId="forecast-end-balance"
           negative={last.balanceCents < 0}
         />
         <Stat
-          label="Ingresos del período"
+          label={t.periodIncome}
           value={money(result.totals.incomeCents)}
         />
         <Stat
-          label="Gastos del período"
+          label={t.periodExpenses}
           value={money(result.totals.expenseCents)}
         />
       </dl>
@@ -137,19 +128,14 @@ export function ForecastPanel({
           />
           <span>
             {base.startBalanceCents < 0 ? (
-              <strong>Tu saldo ya es negativo hoy.</strong>
+              <strong>{t.negativeToday}</strong>
             ) : (
               <>
-                <strong>
-                  Saldo negativo en el mes {result.firstNegativeMonth}
-                </strong>{" "}
-                (al{" "}
-                {LONG.format(result.months[result.firstNegativeMonth - 1].end)}
-                ).
+                <strong>{interpolate(t.negativeIn, { month: result.firstNegativeMonth })}</strong>{" "}
+                {interpolate(t.negativeDate, { date: f.dateMedium(result.months[result.firstNegativeMonth - 1].end) })}
               </>
             )}{" "}
-            El punto más bajo sería {money(result.lowest.balanceCents)} en el
-            mes {result.lowest.month}.
+            {interpolate(t.lowest, { amount: money(result.lowest.balanceCents), month: result.lowest.month })}
           </span>
         </p>
       ) : (
@@ -159,16 +145,13 @@ export function ForecastPanel({
             className="size-4 shrink-0"
             style={{ color: "var(--color-status-good)" }}
           />
-          {base.startBalanceCents < 0
-            ? "Tu saldo de hoy es negativo, pero se recupera desde el mes 1;"
-            : "El saldo se mantiene positivo;"}{" "}
-          el punto más bajo sería {money(result.lowest.balanceCents)} en el mes{" "}
-          {result.lowest.month}.
+          {base.startBalanceCents < 0 ? t.recovers : t.positive}{" "}
+          {interpolate(t.lowestLower, { amount: money(result.lowest.balanceCents), month: result.lowest.month })}
         </p>
       )}
 
       <div>
-        <p className="mb-1 text-sm font-semibold">Saldo proyectado</p>
+        <p className="mb-1 text-sm font-semibold">{t.chartTitle}</p>
         <ForecastChart
           data={chartData}
           startBalance={fromCents(base.startBalanceCents)}
@@ -177,34 +160,34 @@ export function ForecastPanel({
 
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
-          <caption className="sr-only">Proyección mes a mes</caption>
+          <caption className="sr-only">{t.tableCaption}</caption>
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
-              <th className="py-2 pr-3 font-semibold">Mes</th>
-              <th className="py-2 pr-3 text-right font-semibold">Ingresos</th>
-              <th className="py-2 pr-3 text-right font-semibold">Gastos</th>
-              <th className="py-2 pr-3 text-right font-semibold">Neto</th>
-              <th className="py-2 text-right font-semibold">Saldo</th>
+              <th className="py-2 pr-3 font-semibold">{t.month}</th>
+              <th className="py-2 pr-3 text-right font-semibold">{t.income}</th>
+              <th className="py-2 pr-3 text-right font-semibold">{t.expenses}</th>
+              <th className="py-2 pr-3 text-right font-semibold">{t.net}</th>
+              <th className="py-2 text-right font-semibold">{t.balance}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {result.months.map((m) => (
               <tr key={m.month} className="border-t border-border/50">
                 <td className="py-2 pr-3">
-                  Mes {m.month}{" "}
+                  {interpolate(t.monthN, { month: m.month })}{" "}
                   <span className="text-xs text-muted-foreground">
-                    · al {LONG.format(m.end)}
+                    {interpolate(t.atDate, { date: f.dateMedium(m.end) })}
                   </span>
                 </td>
                 <td
                   className="py-2 pr-3 text-right"
-                  title={`Programado ${money(m.recurringIncomeCents)} · variable ${money(m.variableIncomeCents)}`}
+                  title={interpolate(t.split, { scheduled: money(m.recurringIncomeCents), variable: money(m.variableIncomeCents) })}
                 >
                   {money(m.incomeCents)}
                 </td>
                 <td
                   className="py-2 pr-3 text-right"
-                  title={`Programado ${money(m.recurringExpenseCents)} · variable ${money(m.variableExpenseCents)}`}
+                  title={interpolate(t.split, { scheduled: money(m.recurringExpenseCents), variable: money(m.variableExpenseCents) })}
                 >
                   {money(m.expenseCents)}
                 </td>
@@ -217,7 +200,7 @@ export function ForecastPanel({
                 >
                   {money(m.balanceCents)}
                   {m.balanceCents < 0 ? (
-                    <span className="sr-only"> (negativo)</span>
+                    <span className="sr-only">{t.negative}</span>
                   ) : null}
                 </td>
               </tr>
@@ -229,16 +212,14 @@ export function ForecastPanel({
       {result.goals.length > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="flex items-center gap-2 text-sm font-semibold">
-            <Target aria-hidden className="size-4 text-primary" /> Tus metas con
-            este ritmo
+            <Target aria-hidden className="size-4 text-primary" /> {t.goalsTitle}
           </p>
           <p className="text-xs text-muted-foreground">
-            Excedente promedio: {money(result.monthlyNetAverageCents)} por mes.
-            Cada meta se calcula como si le destinaras todo el excedente.
+            {interpolate(t.goalsNote, { amount: money(result.monthlyNetAverageCents) })}
           </p>
           <ul
             className="flex flex-col gap-2"
-            aria-label="Metas en la proyección"
+            aria-label={t.goalsList}
           >
             {result.goals.map((goal) => (
               <li
@@ -247,15 +228,15 @@ export function ForecastPanel({
               >
                 <span className="font-semibold">{goal.name}</span>
                 <span className="text-muted-foreground">
-                  Faltan {money(goal.remainingCents)} ·{" "}
+                  {interpolate(t.goalRemaining, { amount: money(goal.remainingCents) })}
                   {goal.monthsToReach === null
-                    ? "sin excedente, no se alcanza"
-                    : `se cubre en ${months(goal.monthsToReach)}`}
+                    ? t.goalNever
+                    : interpolate(t.goalIn, { months: months(goal.monthsToReach) })}
                   {goal.onTime === null
                     ? ""
                     : goal.onTime
-                      ? " · llega a tiempo"
-                      : ` · no llega a la fecha (quedan ${months(goal.monthsLeft ?? 0)})`}
+                      ? t.goalOnTime
+                      : interpolate(t.goalLate, { months: months(goal.monthsLeft ?? 0) })}
                 </span>
               </li>
             ))}

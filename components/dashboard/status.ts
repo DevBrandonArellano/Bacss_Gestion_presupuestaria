@@ -2,12 +2,12 @@ import type { DashboardCategorySummary } from "@/lib/data/repositories/dashboard
 
 export type CategoryStatusKey = DashboardCategorySummary["status"];
 
-/** Etiqueta y color de cada estado de categoría (una sola fuente para leyenda, gráficos y barras). */
-export const STATUS_META: Record<CategoryStatusKey, { label: string; colorVar: string }> = {
-  NORMAL: { label: "Normal", colorVar: "var(--color-status-good)" },
-  ATTENTION: { label: "Atención", colorVar: "var(--color-status-warning)" },
-  RISK: { label: "Riesgo", colorVar: "var(--color-status-serious)" },
-  EXCEEDED: { label: "Excedido", colorVar: "var(--color-status-critical)" },
+/** Color de cada estado de categoría (una sola fuente para leyenda, gráficos y barras); el nombre está en `d.insights.status`. */
+export const STATUS_META: Record<CategoryStatusKey, { colorVar: string }> = {
+  NORMAL: { colorVar: "var(--color-status-good)" },
+  ATTENTION: { colorVar: "var(--color-status-warning)" },
+  RISK: { colorVar: "var(--color-status-serious)" },
+  EXCEEDED: { colorVar: "var(--color-status-critical)" },
 };
 
 export const STATUS_ORDER: CategoryStatusKey[] = ["NORMAL", "ATTENTION", "RISK", "EXCEEDED"];

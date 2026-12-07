@@ -15,8 +15,8 @@ export async function assertAccountOwned(
   { allowArchived = false }: { allowArchived?: boolean } = {},
 ) {
   const account = await tx.account.findFirst({ where: { id: accountId, organizationId } });
-  if (!account) throw new OwnershipError("La cuenta seleccionada no existe.");
-  if (account.isArchived && !allowArchived) throw new OwnershipError("La cuenta seleccionada está archivada.");
+  if (!account) throw new OwnershipError("accountNotFound");
+  if (account.isArchived && !allowArchived) throw new OwnershipError("accountArchived");
   return account;
 }
 
@@ -31,9 +31,7 @@ export async function assertAccountsNotArchived(tx: TransactionClient, organizat
     select: { name: true },
   });
   if (archived) {
-    throw new BusinessRuleError(
-      `La cuenta "${archived.name}" está archivada: restáurala en Cuentas para modificar sus movimientos.`,
-    );
+    throw new BusinessRuleError("accountArchivedNamed", { name: archived.name });
   }
 }
 
@@ -45,9 +43,7 @@ export async function assertCategoryOwned(
 ) {
   const category = await tx.category.findFirst({ where: { id: categoryId, organizationId } });
   if (!category || category.kind !== kind) {
-    throw new OwnershipError(
-      kind === "EXPENSE" ? "La categoría de gasto seleccionada no existe." : "La categoría de ingreso seleccionada no existe.",
-    );
+    throw new OwnershipError(kind === "EXPENSE" ? "expenseCategoryNotFound" : "incomeCategoryNotFound");
   }
   return category;
 }
@@ -60,7 +56,7 @@ export async function assertSubcategoryOf(
 ) {
   const subcategory = await tx.category.findFirst({ where: { id: subcategoryId, organizationId } });
   if (!subcategory || subcategory.parentCategoryId !== parentCategoryId) {
-    throw new OwnershipError("La subcategoría no pertenece a la categoría seleccionada.");
+    throw new OwnershipError("subcategoryMismatch");
   }
   return subcategory;
 }

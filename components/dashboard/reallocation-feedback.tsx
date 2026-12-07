@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
+import { interpolate } from "@/lib/i18n/translate";
 
 interface ReallocationFeedback {
   notifyApplied: (amountLabel: string) => void;
@@ -19,10 +21,15 @@ const AUTO_DISMISS_MS = 8000;
  */
 export function ReallocationFeedbackProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null);
+  const { d } = useI18n();
+  const t = d.insights.dashboard;
 
-  const notifyApplied = useCallback((amountLabel: string) => {
-    setMessage(`Se movieron ${amountLabel} entre las categorías.`);
-  }, []);
+  const notifyApplied = useCallback(
+    (amountLabel: string) => {
+      setMessage(interpolate(t.appliedDetail, { amount: amountLabel }));
+    },
+    [t.appliedDetail],
+  );
 
   useEffect(() => {
     if (!message) return;
@@ -38,14 +45,14 @@ export function ReallocationFeedbackProvider({ children }: { children: ReactNode
             <CheckCircle2 className="size-5 shrink-0" style={{ color: "var(--color-status-good)" }} aria-hidden />
             <p className="flex-1">
               <span className="font-bold" style={{ color: "var(--color-status-good)" }}>
-                Redistribución aplicada.
+                {t.applied}
               </span>{" "}
               <span className="text-muted-foreground">{message}</span>
             </p>
             <button
               type="button"
               onClick={() => setMessage(null)}
-              aria-label="Cerrar aviso"
+              aria-label={t.closeNotice}
               className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground neu-raised-xs hover:text-foreground active:neu-inset-sm"
             >
               <X className="size-3.5" aria-hidden />

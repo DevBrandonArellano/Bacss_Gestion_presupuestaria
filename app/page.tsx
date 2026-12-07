@@ -32,7 +32,9 @@ import { displayPercent } from "@/lib/core/percent";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { goalRepository } from "@/lib/data/repositories/goal-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney, todayDateOnly } from "@/lib/format";
+import { todayDateOnly } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate, plural } from "@/lib/i18n/translate";
 
 function usageColor(percent: number): string {
   if (percent >= 100) return STATUS_META.EXCEEDED.colorVar;
@@ -56,12 +58,14 @@ export default async function DashboardPage() {
   const alerts = computeBudgetAlerts(summary);
   const recommendations = computeBudgetRecommendations(summary);
   const elapsedPercent = summary.totalDays > 0 ? (summary.elapsedDays / summary.totalDays) * 100 : 0;
+  const { d, f, locale } = await getI18n();
+  const t = d.insights.dashboard;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        title="Dashboard"
-        description="Tu resumen financiero del período activo."
+        title={t.title}
+        description={t.description}
         icon={<LayoutDashboard />}
       />
 
@@ -72,9 +76,9 @@ export default async function DashboardPage() {
         >
           <Landmark className="size-5 text-primary" aria-hidden />
           <div className="flex flex-1 flex-col">
-            <span className="text-sm font-semibold text-muted-foreground">Saldo en cuentas</span>
+            <span className="text-sm font-semibold text-muted-foreground">{t.accountsBalance}</span>
             <span className="text-xs text-muted-foreground">
-              {activeAccounts.length === 1 ? "1 cuenta activa" : `${activeAccounts.length} cuentas activas`}
+              {plural(locale, t.activeAccounts, activeAccounts.length)}
             </span>
           </div>
           <span
@@ -82,7 +86,7 @@ export default async function DashboardPage() {
             className="text-2xl font-extrabold tabular-nums"
             style={totalBalance < 0 ? { color: "var(--color-status-critical)" } : undefined}
           >
-            {formatMoney(fromCents(totalBalance))}
+            {f.money(fromCents(totalBalance))}
           </span>
           <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
         </Link>
@@ -93,11 +97,11 @@ export default async function DashboardPage() {
       {!summary.budget ? (
         <EmptyState icon={<PiggyBank />}>
           <p>
-            No hay un presupuesto activo para el período actual.{" "}
+            {t.noBudgetBefore}{" "}
             <a href="/presupuestos" className="font-bold text-primary underline-offset-4 hover:underline">
-              Crea uno
+              {t.noBudgetLink}
             </a>{" "}
-            para ver tu resumen financiero.
+            {t.noBudgetAfter}
           </p>
         </EmptyState>
       ) : (
@@ -108,7 +112,7 @@ export default async function DashboardPage() {
               <div className="flex flex-col">
                 <span className="text-sm font-bold">{summary.budget.name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {formatDate(summary.budget.startDate)} – {formatDate(summary.budget.endDate)}
+                  {f.date(summary.budget.startDate)} – {f.date(summary.budget.endDate)}
                 </span>
               </div>
             </div>
@@ -117,43 +121,43 @@ export default async function DashboardPage() {
                 <div className="h-full rounded-full neu-accent" style={{ width: `${Math.min(100, elapsedPercent)}%` }} />
               </div>
               <span className="text-xs text-muted-foreground">
-                Día {summary.elapsedDays} de {summary.totalDays} · quedan {summary.remainingDays} días
+                {interpolate(t.dayOf, { day: summary.elapsedDays, total: summary.totalDays, left: summary.remainingDays })}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
-              label="Ingresos"
-              value={formatMoney(summary.totalIncome)}
+              label={t.income}
+              value={f.money(summary.totalIncome)}
               icon={<ArrowDownCircle />}
               color="var(--color-status-good)"
             />
             <StatCard
-              label="Gastos"
-              value={formatMoney(summary.totalSpent)}
+              label={t.spent}
+              value={f.money(summary.totalSpent)}
               icon={<ArrowUpCircle />}
               color="var(--color-chart-2)"
             />
-            <StatCard label="Disponible" value={formatMoney(summary.totalAvailable)} icon={<Wallet />} />
+            <StatCard label={t.available} value={f.money(summary.totalAvailable)} icon={<Wallet />} />
             <StatCard
-              label="Presupuesto utilizado"
+              label={t.budgetUsed}
               value={`${displayPercent(summary.percentBudgetUsed)}%`}
-              hint={`de ${formatMoney(summary.totalBudgeted)} presupuestados`}
+              hint={interpolate(t.ofBudgeted, { amount: f.money(summary.totalBudgeted) })}
               progress={summary.percentBudgetUsed}
               color={usageColor(summary.percentBudgetUsed)}
             />
             <StatCard
-              label="Categoría en mayor riesgo"
+              label={t.riskiest}
               value={summary.riskiestCategory?.categoryName ?? "—"}
-              hint={summary.riskiestCategory ? `${displayPercent(summary.riskiestCategory.percentUsed)}% utilizado` : undefined}
+              hint={summary.riskiestCategory ? interpolate(t.percentUsed, { percent: displayPercent(summary.riskiestCategory.percentUsed) }) : undefined}
               progress={summary.riskiestCategory?.percentUsed ?? 0}
               color={summary.riskiestCategory ? STATUS_META[summary.riskiestCategory.status].colorVar : undefined}
             />
             <StatCard
-              label="Mayor ahorro"
+              label={t.mostSaved}
               value={summary.mostSavedCategory?.categoryName ?? "—"}
-              hint={summary.mostSavedCategory ? `${displayPercent(summary.mostSavedCategory.percentUsed)}% utilizado` : undefined}
+              hint={summary.mostSavedCategory ? interpolate(t.percentUsed, { percent: displayPercent(summary.mostSavedCategory.percentUsed) }) : undefined}
               icon={<Trophy />}
               color="var(--color-status-good)"
             />
@@ -163,8 +167,8 @@ export default async function DashboardPage() {
             <Card>
               <CardHeader>
                 <div className="flex flex-col gap-0.5">
-                  <CardTitle>Presupuesto vs. gasto</CardTitle>
-                  <CardDescription>Lo asignado frente a lo gastado en cada categoría.</CardDescription>
+                  <CardTitle>{t.vsTitle}</CardTitle>
+                  <CardDescription>{t.vsDescription}</CardDescription>
                 </div>
               </CardHeader>
               <BudgetVsSpentChart
@@ -179,8 +183,8 @@ export default async function DashboardPage() {
             <Card>
               <CardHeader>
                 <div className="flex flex-col gap-0.5">
-                  <CardTitle>Gastos por categoría</CardTitle>
-                  <CardDescription>Ordenado de mayor a menor, coloreado por estado.</CardDescription>
+                  <CardTitle>{t.byCategoryTitle}</CardTitle>
+                  <CardDescription>{t.byCategoryDescription}</CardDescription>
                 </div>
               </CardHeader>
               <CategoryDistributionChart
@@ -199,8 +203,8 @@ export default async function DashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-0.5">
-                <CardTitle>Detalle por categoría</CardTitle>
-                <CardDescription>Cuánto de cada asignación ya se usó.</CardDescription>
+                <CardTitle>{t.detailTitle}</CardTitle>
+                <CardDescription>{t.detailDescription}</CardDescription>
               </div>
             </CardHeader>
             <CategoryBreakdown categories={summary.categories} />

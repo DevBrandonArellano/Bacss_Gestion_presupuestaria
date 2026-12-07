@@ -14,12 +14,16 @@ import { forecastRepository } from "@/lib/data/repositories/forecast-repository"
 import { scenarioRepository } from "@/lib/data/repositories/scenario-repository";
 import { deleteScenarioAction } from "@/lib/data/scenarios/actions";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, todayDateOnly } from "@/lib/format";
+import { todayDateOnly } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export default async function ScenarioPage({ params }: PageProps<"/escenarios/[id]">) {
   const { id } = await params;
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const { d, f } = await getI18n();
+  const t = d.scenarios;
 
   const [scenario, forecastBase] = await withOrgContext(context.organizationId, async (tx) => [
     await scenarioRepository.get(tx, context.organizationId, id),
@@ -34,39 +38,39 @@ export default async function ScenarioPage({ params }: PageProps<"/escenarios/[i
   return (
     <PageContainer>
       <Link href="/escenarios" className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-primary">
-        <ArrowLeft aria-hidden className="size-4" /> Escenarios
+        <ArrowLeft aria-hidden className="size-4" /> {t.title}
       </Link>
-      <PageHeader title={scenario.name} description={`Guardado el ${formatDate(scenario.createdAt)} sobre «${scenario.budgetName}».`} icon={<FlaskConical />} />
+      <PageHeader title={scenario.name} description={interpolate(t.savedOn, { date: f.date(scenario.createdAt), budget: scenario.budgetName })} icon={<FlaskConical />} />
 
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Al guardarlo</CardTitle>
-            <CardDescription>Así se veía el presupuesto con estos ajustes el día que lo guardaste.</CardDescription>
+            <CardTitle>{t.atSaveTitle}</CardTitle>
+            <CardDescription>{t.atSaveDescription}</CardDescription>
           </div>
         </CardHeader>
-        <ScenarioTable result={scenario.saved} caption="Escenario al guardarlo" />
+        <ScenarioTable result={scenario.saved} caption={t.atSaveCaption} />
       </Card>
 
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Con los datos de hoy</CardTitle>
-            <CardDescription>Los mismos ajustes aplicados a cómo va tu presupuesto vigente ahora.</CardDescription>
+            <CardTitle>{t.todayTitle}</CardTitle>
+            <CardDescription>{t.todayDescription}</CardDescription>
           </div>
         </CardHeader>
         {scenario.current ? (
-          <ScenarioTable result={scenario.current} caption="Escenario con los datos de hoy" />
+          <ScenarioTable result={scenario.current} caption={t.todayCaption} />
         ) : (
-          <p className="text-sm text-muted-foreground">Hoy no hay un presupuesto vigente para comparar.</p>
+          <p className="text-sm text-muted-foreground">{t.noBudgetToday}</p>
         )}
       </Card>
 
       <ForecastPanel base={forecastBase} adjustments={scenario.adjustments} />
 
       {can(context.role, "scenarios:write") ? (
-      <ConfirmActionButton action={deleteScenarioAction} id={scenario.id} variant="ghost" confirm="¿Borrar este escenario?" confirmLabel="Sí, borrar">
-        <Trash2 aria-hidden /> Borrar escenario
+      <ConfirmActionButton action={deleteScenarioAction} id={scenario.id} variant="ghost" confirm={t.deleteConfirm} confirmLabel={t.deleteYes}>
+        <Trash2 aria-hidden /> {t.delete}
       </ConfirmActionButton>
       ) : null}
     </PageContainer>

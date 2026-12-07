@@ -11,7 +11,8 @@ import { consumeRateLimit, peekRateLimit, resetRateLimit, retryMessage, trustedC
 export const TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS";
 
 function tooMany(retryAfterSeconds: number): APIError {
-  return new APIError("TOO_MANY_REQUESTS", { message: retryMessage(retryAfterSeconds), code: TOO_MANY_ATTEMPTS });
+  // retryAfterSeconds viaja en el cuerpo para que la UI arme el aviso en el idioma de la persona.
+  return new APIError("TOO_MANY_REQUESTS", { message: retryMessage(retryAfterSeconds), code: TOO_MANY_ATTEMPTS, retryAfterSeconds });
 }
 
 function emailOf(body: unknown): string | null {

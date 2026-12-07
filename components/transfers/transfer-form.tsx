@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { createTransferAction, updateTransferAction, type ActionState } from "@/lib/data/transfers/actions";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 export interface TransferFormValues {
   id: string;
@@ -32,6 +33,8 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
   const isEdit = Boolean(transfer);
   const [state, formAction, isPending] = useActionState(isEdit ? updateTransferAction : createTransferAction, initialState);
   const { close } = useEditableItem();
+  const { d } = useI18n();
+  const t = d.movements;
   const uid = useId();
   const fid = (name: string) => (isEdit ? `${name}-${uid}` : name);
 
@@ -53,12 +56,12 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
       ) : (
         <FormHeading
           icon={<ArrowRightLeft />}
-          title="Nueva transferencia"
-          description="Mueve dinero entre tus cuentas (no cuenta como gasto)."
+          title={t.transfers.formTitle}
+          description={t.transfers.formDescription}
         />
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("fromAccountId")}>Desde</Label>
+        <Label htmlFor={fid("fromAccountId")}>{t.fields.from}</Label>
         <NativeSelect id={fid("fromAccountId")} name="fromAccountId" defaultValue={initial?.fromAccountId} required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
@@ -68,7 +71,7 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("toAccountId")}>Hacia</Label>
+        <Label htmlFor={fid("toAccountId")}>{t.fields.to}</Label>
         <NativeSelect
           id={fid("toAccountId")}
           name="toAccountId"
@@ -83,22 +86,16 @@ export function TransferForm({ accounts, transfer }: TransferFormProps) {
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("amount")}>Monto</Label>
+        <Label htmlFor={fid("amount")}>{t.fields.amount}</Label>
         <Input id={fid("amount")} name="amount" type="number" step="0.01" min="0" defaultValue={initial?.amount} required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("date")}>Fecha</Label>
+        <Label htmlFor={fid("date")}>{t.fields.date}</Label>
         <Input id={fid("date")} name="date" type="date" defaultValue={initial?.date} required />
       </div>
       {state.error ? <p className="text-sm text-destructive sm:col-span-2">{state.error}</p> : null}
       <Button type="submit" disabled={isPending} className="w-fit sm:col-span-2" size="lg">
-        {isEdit
-          ? isPending
-            ? "Guardando..."
-            : "Guardar cambios"
-          : isPending
-            ? "Registrando..."
-            : "Registrar transferencia"}
+        {isEdit ? (isPending ? d.common.saving : d.common.saveChanges) : isPending ? t.registering : t.transfers.submit}
       </Button>
     </form>
   );

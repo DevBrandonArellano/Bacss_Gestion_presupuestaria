@@ -3,23 +3,25 @@ import { ChevronRight, Target } from "lucide-react";
 import { GOAL_STATUS_META } from "@/components/goals/goal-meta";
 import { GoalProgressBar } from "@/components/goals/goal-progress-bar";
 import type { GoalView } from "@/lib/data/repositories/goal-repository";
-import { formatMoney } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 const MAX_VISIBLE = 3;
 
 /** Resumen de metas para el dashboard: las de mayor prioridad, con su progreso. */
-export function GoalsWidget({ goals }: { goals: GoalView[] }) {
+export async function GoalsWidget({ goals }: { goals: GoalView[] }) {
   if (goals.length === 0) return null;
+  const { d, f } = await getI18n();
   const visible = goals.slice(0, MAX_VISIBLE);
 
   return (
-    <section className="flex flex-col gap-4 rounded-3xl p-5 neu-raised" aria-label="Metas">
+    <section className="flex flex-col gap-4 rounded-3xl p-5 neu-raised" aria-label={d.goals.title}>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <Target className="size-5 text-primary" aria-hidden /> Metas
+          <Target className="size-5 text-primary" aria-hidden /> {d.goals.title}
         </span>
         <Link href="/metas" className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          Ver {goals.length > MAX_VISIBLE ? `las ${goals.length}` : "todas"} <ChevronRight className="size-4" aria-hidden />
+          {goals.length > MAX_VISIBLE ? interpolate(d.goals.widget.seeCount, { count: goals.length }) : d.goals.widget.seeAll} <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -36,7 +38,7 @@ export function GoalsWidget({ goals }: { goals: GoalView[] }) {
                 </span>
                 <GoalProgressBar name={goal.name} percent={goal.progress.percent} color={status.color} />
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatMoney(goal.currentAmount)} de {formatMoney(goal.targetAmount)}
+                  {interpolate(d.goals.widget.of, { current: f.money(goal.currentAmount), target: f.money(goal.targetAmount) })}
                 </span>
               </Link>
             </li>

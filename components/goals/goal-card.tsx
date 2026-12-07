@@ -1,29 +1,34 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { GOAL_PRIORITY_LABEL, GOAL_STATUS_META } from "@/components/goals/goal-meta";
+import { GOAL_STATUS_META } from "@/components/goals/goal-meta";
 import { GoalProgressBar } from "@/components/goals/goal-progress-bar";
 import { fromCents } from "@/lib/core/money";
 import type { GoalView } from "@/lib/data/repositories/goal-repository";
-import { formatDate, formatMoney } from "@/lib/format";
+import { getI18n, type I18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 /** Una línea que explica qué falta para cumplir la meta. */
-export function goalHint(goal: GoalView): string {
+export function goalHint(goal: GoalView, { d, f }: Pick<I18n, "d" | "f">): string {
   const { progress } = goal;
+  const t = d.goals.hints;
   switch (progress.status) {
     case "COMPLETED":
-      return "¡Meta cumplida!";
+      return t.completed;
     case "OVERDUE":
-      return `La fecha pasó; faltan ${formatMoney(fromCents(progress.remainingCents))}.`;
+      return interpolate(t.overdue, { amount: f.money(fromCents(progress.remainingCents)) });
     case "NO_DATE":
-      return progress.projectedDate
-        ? `A tu ritmo actual la cumples hacia el ${formatDate(progress.projectedDate)}.`
-        : "Aún no hay aportes recientes para estimar una fecha.";
+      return progress.projectedDate ? interpolate(t.projected, { date: f.date(progress.projectedDate) }) : t.noPace;
     default:
-      return `Aporta ${formatMoney(fromCents(progress.monthlyNeededCents ?? 0))} al mes para llegar al ${formatDate(goal.targetDate!)}.`;
+      return interpolate(t.monthly, {
+        amount: f.money(fromCents(progress.monthlyNeededCents ?? 0)),
+        date: f.date(goal.targetDate!),
+      });
   }
 }
 
-export function GoalCard({ goal }: { goal: GoalView }) {
+export async function GoalCard({ goal }: { goal: GoalView }) {
+  const i18n = await getI18n();
+  const { d, f } = i18n;
   const status = GOAL_STATUS_META[goal.progress.status];
   return (
     <li>
@@ -34,24 +39,24 @@ export function GoalCard({ goal }: { goal: GoalView }) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-lg font-extrabold">{goal.name}</span>
-            <span className="text-xs text-muted-foreground">Prioridad {GOAL_PRIORITY_LABEL[goal.priority].toLowerCase()}</span>
+            <span className="text-xs text-muted-foreground">{d.goals.priorityLine[goal.priority]}</span>
           </div>
           <span
             className="shrink-0 rounded-full px-3 py-1 text-xs font-bold neu-inset-sm"
             style={{ color: status.color }}
           >
-            {status.label}
+            {d.goals.status[goal.progress.status]}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2 tabular-nums">
-          <span className="text-2xl font-extrabold">{formatMoney(goal.currentAmount)}</span>
+          <span className="text-2xl font-extrabold">{f.money(goal.currentAmount)}</span>
           <span className="text-sm text-muted-foreground">
-            de {formatMoney(goal.targetAmount)} · {goal.progress.percent}%
+            {interpolate(d.goals.ofTarget, { amount: f.money(goal.targetAmount) })} · {goal.progress.percent}%
           </span>
         </div>
         <GoalProgressBar name={goal.name} percent={goal.progress.percent} color={status.color} />
         <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-          {goalHint(goal)}
+          {goalHint(goal, i18n)}
           <ChevronRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
         </span>
       </Link>

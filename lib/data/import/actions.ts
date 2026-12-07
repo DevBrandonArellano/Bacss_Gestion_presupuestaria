@@ -3,24 +3,26 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { PreviewStatus } from "@/lib/core/import/preview";
-import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
+import { actionError, validationError, type ActionState, ruleError } from "@/lib/data/action-result";
 import { authorize } from "@/lib/data/auth/authorize";
 import { categoryRuleRepository, importRepository } from "@/lib/data/repositories/import-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export type { ActionState };
 
 // Un select vacío llega como "": z.coerce lo convertiría en 0 (la primera columna) sin avisar.
 const column = z
-  .string({ error: "Elige las columnas de fecha, descripción y monto." })
-  .regex(/^\d{1,3}$/,"Elige las columnas de fecha, descripción y monto.")
+  .string({ error: "importColumns" })
+  .regex(/^\d{1,3}$/,"importColumns")
   .transform(Number);
 
 const previewSchema = z.object({
-  text: z.string().min(1, "Selecciona un archivo CSV."),
+  text: z.string().min(1, "selectCsv"),
   mapping: z
     .object({ date: column, description: column, amount: column, hasHeader: z.boolean() })
-    .refine((m) => new Set([m.date, m.description, m.amount]).size === 3, "Fecha, descripción y monto deben ser columnas distintas."),
+    .refine((m) => new Set([m.date, m.description, m.amount]).size === 3, "importDistinctColumns"),
   signMode: z.enum(["SIGNED", "ALL_EXPENSES"]),
 });
 
@@ -65,13 +67,14 @@ export async function previewImportAction(_prev: PreviewState, formData: FormDat
     const preview = await withOrgContext(context.organizationId, (tx) =>
       importRepository.preview(tx, context.organizationId, parsed.data),
     );
+    const { d } = await getI18n();
     return {
       success: true,
       summary: preview.summary,
       rows: preview.rows.map((row) => ({
         line: row.line,
         status: row.status,
-        error: row.error,
+        error: row.errorCode ? interpolate(d.importer.rowErrors[row.errorCode], { value: row.errorValue ?? "" }) : null,
         date: row.date ? row.date.toISOString().slice(0, 10) : null,
         description: row.description,
         kind: row.kind,
@@ -94,7 +97,7 @@ export async function commitImportAction(_prev: CommitState, formData: FormData)
   if (!parsed.success) return validationError(parsed.error.issues);
   const extra = z
     .object({
-      accountId: z.string().min(1, "Elige la cuenta a la que pertenece el extracto."),
+      accountId: z.string().min(1, "selectImportAccount"),
       defaultExpenseCategoryId: z.string().min(1).nullable(),
       defaultIncomeCategoryId: z.string().min(1).nullable(),
     })
@@ -138,8 +141,8 @@ export async function createCategoryRuleAction(_prev: ActionState, formData: For
   const { context } = access;
   const parsed = z
     .object({
-      pattern: z.string().trim().min(1, "Escribe el texto a buscar.").max(100),
-      categoryId: z.string().min(1, "Elige una categoría."),
+      pattern: z.string().trim().min(1, "patternRequired").max(100),
+      categoryId: z.string().min(1, "chooseCategory"),
     })
     .safeParse({ pattern: formData.get("pattern"), categoryId: formData.get("categoryId") });
   if (!parsed.success) return validationError(parsed.error.issues);
@@ -160,7 +163,7 @@ export async function deleteCategoryRuleAction(_prev: ActionState, formData: For
   if (!access.ok) return access.state;
   const { context } = access;
   const id = z.string().min(1).safeParse(formData.get("id"));
-  if (!id.success) return { error: "Falta el identificador de la regla." };
+  if (!id.success) return ruleError("missingId");
 
   try {
     await withOrgContext(context.organizationId, (tx) =>

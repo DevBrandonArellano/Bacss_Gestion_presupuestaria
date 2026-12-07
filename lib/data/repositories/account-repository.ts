@@ -70,7 +70,7 @@ function withBalance(account: Account, balance: Cents): AccountWithBalance {
 
 async function findOwned(tx: TransactionClient, organizationId: string, id: string) {
   const account = await tx.account.findFirst({ where: { id, organizationId } });
-  if (!account) throw new RecordNotFoundError("la cuenta");
+  if (!account) throw new RecordNotFoundError("account");
   return account;
 }
 
@@ -207,7 +207,7 @@ export const accountRepository = {
         date: t.date,
         createdAt: t.createdAt,
         amount: toCents(t.amount.toString()),
-        label: `Transferencia a ${t.toAccount.name}`,
+        label: t.toAccount.name,
         detail: t.notes ?? undefined,
       })),
       ...received.map((t) => ({
@@ -216,7 +216,7 @@ export const accountRepository = {
         date: t.date,
         createdAt: t.createdAt,
         amount: toCents(t.amount.toString()),
-        label: `Transferencia desde ${t.fromAccount.name}`,
+        label: t.fromAccount.name,
         detail: t.notes ?? undefined,
       })),
     ];
@@ -262,9 +262,7 @@ export const accountRepository = {
     if (before.isArchived) return before;
     const balance = await balanceOf(tx, before);
     if (balance !== 0) {
-      throw new BusinessRuleError(
-        `No se puede archivar "${before.name}": su saldo es $${fromCents(balance).toFixed(2)}. Transfiere el saldo a otra cuenta hasta dejarla en $0.00.`,
-      );
+      throw new BusinessRuleError("cannotArchiveBalance", { name: before.name, balance: { cents: balance }, zero: { cents: 0 } });
     }
     const account = await tx.account.update({ where: { id: before.id }, data: { isArchived: true } });
     await recordAudit(tx, {

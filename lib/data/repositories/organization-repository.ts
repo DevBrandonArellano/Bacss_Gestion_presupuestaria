@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { MembershipRole, OrganizationType } from "@prisma/client";
-import { assignableRoles, can, canManageMember, ROLE_LABELS } from "@/lib/core/permissions";
+import { assignableRoles, can, canManageMember } from "@/lib/core/permissions";
 import { recordAudit } from "@/lib/data/audit";
 import { BusinessRuleError, OwnershipError, RecordNotFoundError } from "@/lib/data/errors";
 import { prisma } from "@/lib/data/prisma";
@@ -62,7 +62,7 @@ function statusOf(invitation: { acceptedAt: Date | null; revokedAt: Date | null;
 async function managingActor(tx: TransactionClient, organizationId: string, userId: string) {
   const membership = await tx.membership.findUnique({ where: { organizationId_userId: { organizationId, userId } } });
   if (!membership || !can(membership.role, "members:manage")) {
-    throw new OwnershipError("Tu rol no permite gestionar miembros de esta organización.");
+    throw new OwnershipError("roleCannotManage");
   }
   return { userId, role: membership.role };
 }
@@ -85,7 +85,7 @@ export const organizationRepository = {
   /** Empresa nueva con el creador como OWNER, en una sola transacción bajo el contexto de la nueva organización. */
   async createBusiness(input: { userId: string; name: string }) {
     const name = input.name.trim();
-    if (name === "") throw new BusinessRuleError("Escribe el nombre de la empresa.");
+    if (name === "") throw new BusinessRuleError("companyName");
     const id = randomUUID();
     return withOrgContext(id, async (tx) => {
       const organization = await tx.organization.create({ data: { id, name, type: "BUSINESS" } });
@@ -126,13 +126,13 @@ export const organizationRepository = {
   async invite(tx: TransactionClient, input: { organizationId: string; actorUserId: string; email: string; role: MembershipRole }) {
     const actor = await managingActor(tx, input.organizationId, input.actorUserId);
     const organization = await tx.organization.findUniqueOrThrow({ where: { id: input.organizationId } });
-    if (organization.type !== "BUSINESS") throw new BusinessRuleError("Solo se puede invitar a una empresa; tu organización personal es solo tuya.");
+    if (organization.type !== "BUSINESS") throw new BusinessRuleError("inviteOnlyBusiness");
     if (!assignableRoles(actor.role).includes(input.role)) {
-      throw new OwnershipError(`Tu rol no permite invitar como ${ROLE_LABELS[input.role]}.`);
+      throw new OwnershipError("roleCannotInviteAs", { role: { role: input.role } });
     }
     const email = normalizeEmail(input.email);
     const existing = await tx.membership.findFirst({ where: { organizationId: input.organizationId, user: { email } } });
-    if (existing) throw new BusinessRuleError(`${email} ya es miembro de esta organización.`);
+    if (existing) throw new BusinessRuleError("alreadyMember", { email });
 
     await tx.invitation.updateMany({
       where: { organizationId: input.organizationId, email, acceptedAt: null, revokedAt: null },
@@ -163,7 +163,7 @@ export const organizationRepository = {
   async revokeInvitation(tx: TransactionClient, input: { organizationId: string; actorUserId: string; id: string }) {
     await managingActor(tx, input.organizationId, input.actorUserId);
     const invitation = await tx.invitation.findFirst({ where: { id: input.id, organizationId: input.organizationId, acceptedAt: null, revokedAt: null } });
-    if (!invitation) throw new RecordNotFoundError("la invitación");
+    if (!invitation) throw new RecordNotFoundError("invitation");
     await tx.invitation.update({ where: { id: invitation.id }, data: { revokedAt: new Date() } });
     await recordAudit(tx, {
       organizationId: input.organizationId,
@@ -187,16 +187,16 @@ export const organizationRepository = {
   /** Acepta la invitación con la sesión de `email` y devuelve la organización a la que se unió. */
   async acceptInvitation(input: { token: string; userId: string; email: string }): Promise<string> {
     const parsed = parseToken(input.token);
-    if (!parsed) throw new RecordNotFoundError("la invitación");
+    if (!parsed) throw new RecordNotFoundError("invitation");
     return withOrgContext(parsed.organizationId, async (tx) => {
       const invitation = await findByToken(tx, input.token);
-      if (!invitation) throw new RecordNotFoundError("la invitación");
+      if (!invitation) throw new RecordNotFoundError("invitation");
       const status = statusOf(invitation);
-      if (status === "ACCEPTED") throw new BusinessRuleError("Esta invitación ya se usó.");
-      if (status === "REVOKED") throw new BusinessRuleError("Esta invitación fue revocada. Pide una nueva.");
-      if (status === "EXPIRED") throw new BusinessRuleError("Esta invitación venció. Pide una nueva.");
+      if (status === "ACCEPTED") throw new BusinessRuleError("invitationUsed");
+      if (status === "REVOKED") throw new BusinessRuleError("invitationRevoked");
+      if (status === "EXPIRED") throw new BusinessRuleError("invitationExpired");
       if (normalizeEmail(input.email) !== invitation.email) {
-        throw new BusinessRuleError(`La invitación es para otro correo (${invitation.email}). Entra con esa cuenta.`);
+        throw new BusinessRuleError("invitationOtherEmail", { email: invitation.email });
       }
       const already = await tx.membership.findUnique({
         where: { organizationId_userId: { organizationId: parsed.organizationId, userId: input.userId } },
@@ -222,9 +222,9 @@ export const organizationRepository = {
     const target = await tx.membership.findUnique({
       where: { organizationId_userId: { organizationId: input.organizationId, userId: input.targetUserId } },
     });
-    if (!target) throw new RecordNotFoundError("el miembro");
+    if (!target) throw new RecordNotFoundError("member");
     if (!canManageMember(actor, target) || !assignableRoles(actor.role).includes(input.role)) {
-      throw new OwnershipError("Tu rol no permite hacer ese cambio.");
+      throw new OwnershipError("roleCannotChange");
     }
     await tx.membership.update({ where: { id: target.id }, data: { role: input.role } });
     await recordAudit(tx, {
@@ -243,8 +243,8 @@ export const organizationRepository = {
     const target = await tx.membership.findUnique({
       where: { organizationId_userId: { organizationId: input.organizationId, userId: input.targetUserId } },
     });
-    if (!target) throw new RecordNotFoundError("el miembro");
-    if (!canManageMember(actor, target)) throw new OwnershipError("Tu rol no permite quitar a este miembro.");
+    if (!target) throw new RecordNotFoundError("member");
+    if (!canManageMember(actor, target)) throw new OwnershipError("roleCannotRemove");
     await tx.membership.delete({ where: { id: target.id } });
     await recordAudit(tx, {
       organizationId: input.organizationId,

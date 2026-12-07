@@ -15,14 +15,16 @@ import {
 } from "@/lib/data/notifications/actions";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
+import { notificationTexts } from "@/lib/i18n/notifications";
 
 const TYPE_META = {
-  CRITICAL: { icon: <AlertOctagon />, color: "var(--color-status-critical)", label: "Crítica" },
-  WARNING: { icon: <AlertTriangle />, color: "var(--color-status-warning)", label: "Advertencia" },
-  INFO: { icon: <Info />, color: "var(--color-primary)", label: "Información" },
-  RECOMMENDATION: { icon: <Lightbulb />, color: "var(--color-status-good)", label: "Recomendación" },
+  CRITICAL: { icon: <AlertOctagon />, color: "var(--color-status-critical)" },
+  WARNING: { icon: <AlertTriangle />, color: "var(--color-status-warning)" },
+  INFO: { icon: <Info />, color: "var(--color-primary)" },
+  RECOMMENDATION: { icon: <Lightbulb />, color: "var(--color-status-good)" },
 } as const;
 
 export default async function NotificationsPage(props: PageProps<"/notificaciones">) {
@@ -36,20 +38,23 @@ export default async function NotificationsPage(props: PageProps<"/notificacione
     await notificationRepository.unreadCount(tx, context.userId),
   ] as const);
   const now = new Date();
+  const i18n = await getI18n();
+  const { d, f } = i18n;
+  const t = d.notifications;
 
   return (
     <PageContainer>
       <PageHeader
-        title="Notificaciones"
-        description="Alertas de tus presupuestos. También pueden llegarte por correo si lo activas."
+        title={t.title}
+        description={t.description}
         icon={<Bell />}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Filtro de notificaciones" className="flex gap-2 rounded-full p-1.5 neu-inset-sm">
+        <nav aria-label={t.filter} className="flex gap-2 rounded-full p-1.5 neu-inset-sm">
           {[
-            { href: "/notificaciones", label: unread > 0 ? `Bandeja (${unread} sin leer)` : "Bandeja", active: !showArchived },
-            { href: "/notificaciones?ver=archivadas", label: "Archivadas", active: showArchived },
+            { href: "/notificaciones", label: unread > 0 ? interpolate(t.inboxUnread, { count: unread }) : t.inbox, active: !showArchived },
+            { href: "/notificaciones?ver=archivadas", label: t.archived, active: showArchived },
           ].map((tab) => (
             <Link
               key={tab.href}
@@ -67,28 +72,29 @@ export default async function NotificationsPage(props: PageProps<"/notificacione
         <div className="flex flex-wrap items-center gap-2">
           {!showArchived && unread > 0 ? (
             <ConfirmActionButton action={markAllNotificationsReadAction} id="all">
-              <CheckCheck aria-hidden /> Marcar todas como leídas
+              <CheckCheck aria-hidden /> {t.markAll}
             </ConfirmActionButton>
           ) : null}
           <Link
             href="/ajustes/notificaciones"
             className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold neu-raised-sm hover:text-primary"
           >
-            <Settings2 className="size-4" aria-hidden /> Preferencias
+            <Settings2 className="size-4" aria-hidden /> {t.preferences}
           </Link>
         </div>
       </div>
 
       {notifications.length === 0 ? (
         <EmptyState icon={<Bell />}>
-          {showArchived ? "No tienes notificaciones archivadas." : "No tienes notificaciones. Te avisaremos cuando un presupuesto lo necesite."}
+          {showArchived ? t.emptyArchived : t.empty}
         </EmptyState>
       ) : (
         <Card>
-          <ul className="flex flex-col gap-2" aria-label="Lista de notificaciones">
+          <ul className="flex flex-col gap-2" aria-label={t.list}>
             {notifications.map((notification) => {
               const meta = TYPE_META[notification.type];
               const isUnread = notification.status === "UNREAD";
+              const text = notificationTexts(i18n, notification);
               return (
                 <li
                   key={notification.id}
@@ -101,13 +107,13 @@ export default async function NotificationsPage(props: PageProps<"/notificacione
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <p className="flex items-center gap-2 font-bold">
                         {isUnread ? (
-                          <span className="size-2 shrink-0 rounded-full bg-primary" aria-label="Sin leer" role="img" />
+                          <span className="size-2 shrink-0 rounded-full bg-primary" aria-label={t.unread} role="img" />
                         ) : null}
-                        <span className="min-w-0">{notification.title}</span>
+                        <span className="min-w-0">{text.title}</span>
                       </p>
-                      <p className="text-sm text-muted-foreground">{notification.body}</p>
+                      <p className="text-sm text-muted-foreground">{text.body}</p>
                       <p className="text-xs text-muted-foreground">
-                        {meta.label} · {formatRelative(notification.createdAt, now)}
+                        {t.types[notification.type]} · {f.relative(notification.createdAt, now)}
                       </p>
                     </div>
                   </div>
@@ -115,11 +121,11 @@ export default async function NotificationsPage(props: PageProps<"/notificacione
                     <div className="flex shrink-0 gap-2 sm:pt-1">
                       {isUnread ? (
                         <ConfirmActionButton action={markNotificationReadAction} id={notification.id} variant="ghost">
-                          <CheckCheck aria-hidden /> Marcar como leída
+                          <CheckCheck aria-hidden /> {t.markRead}
                         </ConfirmActionButton>
                       ) : null}
                       <ConfirmActionButton action={archiveNotificationAction} id={notification.id} variant="ghost">
-                        <Archive aria-hidden /> Archivar
+                        <Archive aria-hidden /> {t.archive}
                       </ConfirmActionButton>
                     </div>
                   )}

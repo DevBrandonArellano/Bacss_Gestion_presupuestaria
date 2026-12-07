@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actionError, validationError, type ActionState } from "@/lib/data/action-result";
+import { actionError, validationError, type ActionState, ruleError } from "@/lib/data/action-result";
 import { BusinessRuleError } from "@/lib/data/errors";
 import { authorize } from "@/lib/data/auth/authorize";
 import { accountRepository } from "@/lib/data/repositories/account-repository";
@@ -12,11 +12,11 @@ export type { ActionState };
 
 const ACCOUNT_TYPES = ["BANK", "CASH", "CREDIT_CARD", "DEBIT_CARD", "SAVINGS", "INVESTMENT", "OTHER"] as const;
 
-const optionalDay = z.coerce.number().int().min(1, "El día debe estar entre 1 y 31.").max(31, "El día debe estar entre 1 y 31.").nullable();
+const optionalDay = z.coerce.number().int().min(1, "dayRange").max(31, "dayRange").nullable();
 
 const accountFieldsSchema = z.object({
-  name: z.string().trim().min(1, "El nombre es obligatorio.").max(80),
-  creditLimit: z.coerce.number().nonnegative("El cupo no puede ser negativo.").max(1_000_000_000).nullable(),
+  name: z.string().trim().min(1, "nameRequired").max(80),
+  creditLimit: z.coerce.number().nonnegative("creditLimitNegative").max(1_000_000_000).nullable(),
   statementDay: optionalDay,
   dueDay: optionalDay,
   /**
@@ -27,7 +27,7 @@ const accountFieldsSchema = z.object({
   openingAmount: z.coerce.number().min(-1_000_000_000).max(1_000_000_000),
 });
 
-const idSchema = z.string().min(1, "Falta el identificador de la cuenta.");
+const idSchema = z.string().min(1, "missingId");
 
 function readFields(formData: FormData) {
   return accountFieldsSchema.safeParse({
@@ -42,7 +42,7 @@ function readFields(formData: FormData) {
 function toRepositoryFields(data: z.infer<typeof accountFieldsSchema>, isCreditCard: boolean) {
   const { openingAmount, ...rest } = data;
   if (isCreditCard && openingAmount < 0) {
-    throw new BusinessRuleError("La deuda inicial de una tarjeta no puede ser negativa.");
+    throw new BusinessRuleError("cardDebtNegative");
   }
   return {
     ...rest,
@@ -64,7 +64,7 @@ export async function createAccountAction(_prev: ActionState, formData: FormData
   const { context } = access;
 
   const type = z.enum(ACCOUNT_TYPES).safeParse(formData.get("type"));
-  if (!type.success) return { error: "Selecciona un tipo de cuenta." };
+  if (!type.success) return ruleError("selectAccountType");
   const parsed = readFields(formData);
   if (!parsed.success) return validationError(parsed.error.issues);
 

@@ -21,13 +21,17 @@ import { accountRepository } from "@/lib/data/repositories/account-repository";
 import { transferRepository } from "@/lib/data/repositories/transfer-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 import { deleteTransferAction } from "@/lib/data/transfers/actions";
-import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
+import { toDateInputValue } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate, plural } from "@/lib/i18n/translate";
 
 export default async function AccountsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canEditAccounts = can(context.role, "catalog:write");
   const canMove = can(context.role, "movements:write");
+  const { d, f, locale } = await getI18n();
+  const t = d.accounts;
 
   const [allAccounts, transfers] = await withOrgContext(context.organizationId, async (tx) => [
     await accountRepository.listWithBalances(tx, context.organizationId),
@@ -41,21 +45,21 @@ export default async function AccountsPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Cuentas" description="Dónde vive tu dinero y cómo se mueve entre cuentas." icon={<Wallet />} />
+      <PageHeader title={t.title} description={t.description} icon={<Wallet />} />
       {canEditAccounts ? <AccountForm /> : <ReadOnlyNotice role={context.role} permission="catalog:write" />}
 
       {accounts.length === 0 ? (
-        <EmptyState icon={<Wallet />}>Aún no tienes cuentas. Agrega la primera arriba.</EmptyState>
+        <EmptyState icon={<Wallet />}>{t.empty}</EmptyState>
       ) : (
         <section className="flex flex-col gap-4" aria-labelledby="accounts-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="accounts-heading" className="text-xl font-extrabold tracking-tight">
-              Tus cuentas
+              {t.yours}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Saldo total:{" "}
+              {t.totalBalance}{" "}
               <span data-testid="accounts-total" className="font-extrabold tabular-nums text-foreground">
-                {formatMoney(fromCents(total))}
+                {f.money(fromCents(total))}
               </span>
             </p>
           </div>
@@ -74,12 +78,12 @@ export default async function AccountsPage() {
                     </IconBubble>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate font-bold">{account.name}</span>
-                      <span className="text-xs text-muted-foreground">{meta.label}</span>
+                      <span className="text-xs text-muted-foreground">{t.types[meta.key]}</span>
                       {account.credit ? (
                         <span className="text-xs text-muted-foreground">
-                          Deuda {formatMoney(fromCents(account.credit.debt))}
+                          {interpolate(t.debtAvailable, { debt: f.money(fromCents(account.credit.debt)) })}
                           {account.credit.available !== null
-                            ? ` · disponible ${formatMoney(fromCents(account.credit.available))}`
+                            ? interpolate(t.available, { amount: f.money(fromCents(account.credit.available)) })
                             : ""}
                         </span>
                       ) : null}
@@ -88,7 +92,7 @@ export default async function AccountsPage() {
                       className="font-extrabold tabular-nums"
                       style={account.balance < 0 ? { color: "var(--color-status-critical)" } : undefined}
                     >
-                      {formatMoney(fromCents(account.balance))}
+                      {f.money(fromCents(account.balance))}
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
                   </Link>
@@ -102,18 +106,18 @@ export default async function AccountsPage() {
       {archived.length > 0 ? (
         <section className="flex flex-col gap-4" aria-labelledby="archived-heading">
           <h2 id="archived-heading" className="text-xl font-extrabold tracking-tight">
-            Archivadas
+            {t.archived}
           </h2>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {archived.map((account) => (
               <li key={account.id} className="flex items-center justify-between gap-3 rounded-3xl p-4 neu-inset-sm">
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate font-bold text-muted-foreground">{account.name}</span>
-                  <span className="text-xs text-muted-foreground">{accountTypeMeta(account.type).label}</span>
+                  <span className="text-xs text-muted-foreground">{t.types[accountTypeMeta(account.type).key]}</span>
                 </div>
                 {canEditAccounts ? (
                   <ConfirmActionButton action={restoreAccountAction} id={account.id}>
-                    <ArchiveRestore aria-hidden /> Restaurar
+                    <ArchiveRestore aria-hidden /> {t.restore}
                   </ConfirmActionButton>
                 ) : null}
               </li>
@@ -123,20 +127,20 @@ export default async function AccountsPage() {
       ) : null}
 
       <section className="flex flex-col gap-6">
-        <h2 className="text-xl font-extrabold tracking-tight">Transferencias entre cuentas</h2>
+        <h2 className="text-xl font-extrabold tracking-tight">{t.transfersTitle}</h2>
         {!canMove ? (
           <ReadOnlyNotice role={context.role} permission="movements:write" />
         ) : accounts.length >= 2 ? (
           <TransferForm accounts={accountOptions} />
         ) : (
-          <EmptyState icon={<ArrowRightLeft />}>Necesitas al menos dos cuentas para registrar una transferencia.</EmptyState>
+          <EmptyState icon={<ArrowRightLeft />}>{t.needTwo}</EmptyState>
         )}
         {transfers.length > 0 ? (
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-0.5">
-                <CardTitle>Historial de transferencias</CardTitle>
-                <CardDescription>{transfers.length} movimientos</CardDescription>
+                <CardTitle>{t.transferHistory}</CardTitle>
+                <CardDescription>{plural(locale, t.transferCount, transfers.length)}</CardDescription>
               </div>
             </CardHeader>
             <ul className="flex flex-col gap-1">
@@ -145,9 +149,9 @@ export default async function AccountsPage() {
                   key={transfer.id}
                   readOnly={!canMove}
                   id={transfer.id}
-                  itemLabel={`transferencia ${transfer.fromAccount.name} → ${transfer.toAccount.name}`}
+                  itemLabel={interpolate(t.transferItem, { from: transfer.fromAccount.name, to: transfer.toAccount.name })}
                   deleteAction={deleteTransferAction}
-                  deleteConfirm={`¿Eliminar la transferencia de ${formatMoney(Number(transfer.amount))} (${transfer.fromAccount.name} → ${transfer.toAccount.name})?`}
+                  deleteConfirm={interpolate(t.transferDeleteConfirm, { amount: f.money(Number(transfer.amount)), from: transfer.fromAccount.name, to: transfer.toAccount.name })}
                   edit={
                     accounts.length >= 2 ? (
                       <TransferForm
@@ -170,8 +174,8 @@ export default async function AccountsPage() {
                         {transfer.fromAccount.name} → {transfer.toAccount.name}
                       </>
                     }
-                    meta={formatDate(transfer.date)}
-                    amount={formatMoney(Number(transfer.amount))}
+                    meta={f.date(transfer.date)}
+                    amount={f.money(Number(transfer.amount))}
                   />
                 </EditableItem>
               ))}

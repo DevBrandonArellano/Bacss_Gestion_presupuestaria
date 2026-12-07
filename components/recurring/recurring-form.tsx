@@ -2,13 +2,14 @@
 
 import { useActionState, useState } from "react";
 import { Repeat } from "lucide-react";
-import { FREQUENCY_LABEL } from "@/components/recurring/recurring-meta";
+import { FREQUENCIES } from "@/components/recurring/recurring-meta";
 import { Button } from "@/components/ui/button";
 import { FormHeading } from "@/components/ui/form-heading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { createRecurringRuleAction, type ActionState } from "@/lib/data/recurring/actions";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 interface Option {
   id: string;
@@ -36,6 +37,8 @@ export function RecurringForm({ accounts, expenseCategories, incomeCategories, t
   const [categoryId, setCategoryId] = useState(expenseCategories[0]?.id ?? "");
   const subcategories = type === "EXPENSE" ? (expenseCategories.find((c) => c.id === categoryId)?.subcategories ?? []) : [];
   const [defaultDate] = useState(today);
+  const { d } = useI18n();
+  const t = d.recurring.form;
 
   function changeType(next: "EXPENSE" | "INCOME") {
     setType(next);
@@ -46,27 +49,27 @@ export function RecurringForm({ accounts, expenseCategories, incomeCategories, t
     <form action={formAction} className="grid grid-cols-1 gap-4 rounded-3xl p-5 neu-raised sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
       <FormHeading
         icon={<Repeat />}
-        title="Nueva regla recurrente"
-        description="Arriendo, sueldo, suscripciones: se registran solos en cada fecha."
+        title={t.title}
+        description={t.description}
         className="lg:col-span-3"
       />
       <div className="flex flex-col gap-2">
-        <Label htmlFor="type">Tipo</Label>
+        <Label htmlFor="type">{t.type}</Label>
         <NativeSelect id="type" name="type" value={type} onChange={(event) => changeType(event.target.value as "EXPENSE" | "INCOME")}>
-          <option value="EXPENSE">Gasto</option>
-          <option value="INCOME">Ingreso</option>
+          <option value="EXPENSE">{t.expense}</option>
+          <option value="INCOME">{t.income}</option>
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="description">Descripción</Label>
-        <Input id="description" name="description" placeholder="Arriendo" maxLength={200} required />
+        <Label htmlFor="description">{t.descriptionLabel}</Label>
+        <Input id="description" name="description" placeholder={t.descriptionPlaceholder} maxLength={200} required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="amount">Monto</Label>
+        <Label htmlFor="amount">{t.amount}</Label>
         <Input id="amount" name="amount" type="number" step="0.01" min="0.01" required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="accountId">Cuenta</Label>
+        <Label htmlFor="accountId">{t.account}</Label>
         <NativeSelect id="accountId" name="accountId" required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
@@ -76,7 +79,7 @@ export function RecurringForm({ accounts, expenseCategories, incomeCategories, t
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="categoryId">Categoría</Label>
+        <Label htmlFor="categoryId">{t.category}</Label>
         <NativeSelect id="categoryId" name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
@@ -87,9 +90,9 @@ export function RecurringForm({ accounts, expenseCategories, incomeCategories, t
       </div>
       {type === "EXPENSE" ? (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="subcategoryId">Subcategoría (opcional)</Label>
+          <Label htmlFor="subcategoryId">{t.subcategory}</Label>
           <NativeSelect id="subcategoryId" name="subcategoryId" disabled={subcategories.length === 0} key={categoryId}>
-            <option value="">Sin subcategoría</option>
+            <option value="">{t.noSubcategory}</option>
             {subcategories.map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.name}
@@ -99,29 +102,29 @@ export function RecurringForm({ accounts, expenseCategories, incomeCategories, t
         </div>
       ) : null}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="frequency">Frecuencia</Label>
+        <Label htmlFor="frequency">{t.frequency}</Label>
         <NativeSelect id="frequency" name="frequency" defaultValue="MONTHLY">
-          {Object.entries(FREQUENCY_LABEL).map(([value, label]) => (
+          {FREQUENCIES.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {d.recurring.frequencies[value]}
             </option>
           ))}
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="startDate">Primera fecha</Label>
+        <Label htmlFor="startDate">{t.startDate}</Label>
         <Input id="startDate" name="startDate" type="date" defaultValue={defaultDate} required />
       </div>
       <label className="flex items-center gap-3 self-end rounded-2xl p-3 text-sm neu-inset-sm">
         <input type="checkbox" name="autoConfirm" className="size-5 accent-primary" />
         <span>
-          <span className="block font-bold">Registrar sin preguntar</span>
-          <span className="block text-xs text-muted-foreground">Si no, cada fecha queda pendiente de tu confirmación.</span>
+          <span className="block font-bold">{t.autoConfirm}</span>
+          <span className="block text-xs text-muted-foreground">{t.autoConfirmHint}</span>
         </span>
       </label>
       {state.error ? <p className="text-sm text-destructive sm:col-span-2 lg:col-span-3">{state.error}</p> : null}
       <Button type="submit" disabled={isPending || accounts.length === 0} className="w-fit sm:col-span-2 lg:col-span-3" size="lg">
-        {isPending ? "Creando..." : "Crear regla"}
+        {isPending ? t.creating : t.submit}
       </Button>
     </form>
   );

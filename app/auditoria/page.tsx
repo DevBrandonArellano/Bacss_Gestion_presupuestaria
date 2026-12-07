@@ -11,21 +11,24 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
 import { parseDateOnly } from "@/lib/core/import/values";
 import { can } from "@/lib/core/permissions";
-import { auditActionLabel, auditFieldLabel, AUDIT_ENTITY_LABELS } from "@/lib/data/audit-labels";
+import { auditActionLabel, auditEntityLabel, auditFieldLabel } from "@/lib/data/audit-labels";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { auditRepository } from "@/lib/data/repositories/audit-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
-const DATE_TIME = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 export default async function AuditPage({ searchParams }: PageProps<"/auditoria">) {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
+  const { d, f } = await getI18n();
+  const t = d.audit;
   if (!can(context.role, "audit:read")) {
     return (
       <PageContainer>
-        <PageHeader title="Auditoría" icon={<ClipboardList />} />
+        <PageHeader title={t.title} icon={<ClipboardList />} />
         <ReadOnlyNotice role={context.role} permission="audit:read" />
       </PageContainer>
     );
@@ -56,27 +59,27 @@ export default async function AuditPage({ searchParams }: PageProps<"/auditoria"
   return (
     <PageContainer>
       <PageHeader
-        title="Auditoría"
-        description={`Quién cambió qué y cuándo en ${context.organizationName}. Cada cambio queda registrado en la misma operación que lo hizo.`}
+        title={t.title}
+        description={interpolate(t.description, { org: context.organizationName })}
         icon={<ClipboardList />}
       />
 
       <form method="get" className="grid grid-cols-1 gap-4 rounded-3xl p-5 neu-raised sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="entidad">Entidad</Label>
+          <Label htmlFor="entidad">{t.entity}</Label>
           <NativeSelect id="entidad" name="entidad" defaultValue={entity}>
-            <option value="">Todas</option>
+            <option value="">{t.all}</option>
             {options.entityTypes.map((type) => (
               <option key={type} value={type}>
-                {AUDIT_ENTITY_LABELS[type] ?? type}
+                {auditEntityLabel(d, type)}
               </option>
             ))}
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="actor">Persona</Label>
+          <Label htmlFor="actor">{t.person}</Label>
           <NativeSelect id="actor" name="actor" defaultValue={actor}>
-            <option value="">Todas</option>
+            <option value="">{t.all}</option>
             {options.actors.map((a) => (
               <option key={a.userId} value={a.userId}>
                 {a.email}
@@ -85,48 +88,48 @@ export default async function AuditPage({ searchParams }: PageProps<"/auditoria"
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="desde">Desde</Label>
+          <Label htmlFor="desde">{t.from}</Label>
           <Input id="desde" name="desde" type="date" defaultValue={fromIso} />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="hasta">Hasta</Label>
+          <Label htmlFor="hasta">{t.to}</Label>
           <Input id="hasta" name="hasta" type="date" defaultValue={toIso} />
         </div>
         <Button type="submit" size="lg">
-          Filtrar
+          {t.filter}
         </Button>
       </form>
 
       {entries.length === 0 ? (
-        <EmptyState icon={<ClipboardList />}>No hay cambios registrados con estos filtros.</EmptyState>
+        <EmptyState icon={<ClipboardList />}>{t.empty}</EmptyState>
       ) : (
-        <ol className="flex flex-col gap-3" aria-label="Registro de auditoría">
+        <ol className="flex flex-col gap-3" aria-label={t.log}>
           {entries.map((entry) => (
             <li key={entry.id} className="flex flex-col gap-2 rounded-2xl p-4 neu-raised-sm" data-action={entry.action}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold">
-                  {auditActionLabel(entry.action)}{" "}
-                  <span className="text-xs font-normal text-muted-foreground">({AUDIT_ENTITY_LABELS[entry.entityType] ?? entry.entityType})</span>
+                  {auditActionLabel(d, entry.action)}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">({auditEntityLabel(d, entry.entityType)})</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {entry.actorEmail} · <time dateTime={entry.createdAt.toISOString()}>{DATE_TIME.format(entry.createdAt)}</time>
+                  {entry.actorEmail} · <time dateTime={entry.createdAt.toISOString()}>{f.dateTime(entry.createdAt)}</time>
                 </p>
               </div>
               {entry.changes.length > 0 ? (
                 <div className="relative overflow-x-auto">
                   <table className="w-full min-w-[420px] text-xs">
-                    <caption className="sr-only">Cambios</caption>
+                    <caption className="sr-only">{t.changes}</caption>
                     <thead>
                       <tr className="text-left text-muted-foreground">
-                        <th className="py-1 pr-3 font-semibold">Campo</th>
-                        <th className="py-1 pr-3 font-semibold">Antes</th>
-                        <th className="py-1 font-semibold">Después</th>
+                        <th className="py-1 pr-3 font-semibold">{t.field}</th>
+                        <th className="py-1 pr-3 font-semibold">{t.before}</th>
+                        <th className="py-1 font-semibold">{t.after}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {entry.changes.map((change) => (
                         <tr key={change.field} className="border-t border-border/50 align-top">
-                          <td className="py-1 pr-3" title={change.field}>{auditFieldLabel(change.field)}</td>
+                          <td className="py-1 pr-3" title={change.field}>{auditFieldLabel(d, change.field)}</td>
                           <td className="max-w-xs break-all py-1 pr-3 text-muted-foreground line-through decoration-1">{change.before ?? "—"}</td>
                           <td className="max-w-xs break-all py-1 font-semibold">{change.after ?? "—"}</td>
                         </tr>
@@ -141,15 +144,15 @@ export default async function AuditPage({ searchParams }: PageProps<"/auditoria"
       )}
 
       {page > 1 || hasMore ? (
-        <nav aria-label="Páginas de la auditoría" className="flex gap-3">
+        <nav aria-label={t.pages} className="flex gap-3">
           {page > 1 ? (
             <Link href={pageHref(page - 1)} className={buttonVariants({ variant: "outline" })}>
-              Más recientes
+              {t.newer}
             </Link>
           ) : null}
           {hasMore ? (
             <Link href={pageHref(page + 1)} className={buttonVariants({ variant: "outline" })}>
-              Más antiguos
+              {t.older}
             </Link>
           ) : null}
         </nav>

@@ -48,6 +48,7 @@ export interface LedgerEntryInput {
   createdAt: Date;
   /** Monto positivo; el signo lo da `kind`. */
   amount: Cents;
+  /** Descripción del movimiento; en transferencias, el nombre de la otra cuenta. */
   label: string;
   detail?: string;
 }

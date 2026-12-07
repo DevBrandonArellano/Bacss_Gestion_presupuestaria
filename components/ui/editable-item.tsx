@@ -2,8 +2,10 @@
 
 import { createContext, useActionState, useContext, useState, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/data/action-result";
+import { interpolate } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
 type Mode = "view" | "edit" | "confirm-delete";
@@ -58,6 +60,7 @@ export function EditableItem({
 }: EditableItemProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [deleteState, formAction, isDeleting] = useActionState(deleteAction, {});
+  const { d } = useI18n();
 
   if (readOnly) {
     return <li className={cn("rounded-2xl p-1", className)}>{children}</li>;
@@ -81,7 +84,7 @@ export function EditableItem({
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                aria-label={`Editar ${itemLabel}`}
+                aria-label={interpolate(d.common.editItem, { label: itemLabel })}
                 onClick={() => setMode("edit")}
               >
                 <Pencil aria-hidden />
@@ -91,7 +94,7 @@ export function EditableItem({
               type="button"
               size="icon-sm"
               variant="ghost"
-              aria-label={`Eliminar ${itemLabel}`}
+              aria-label={interpolate(d.common.deleteItem, { label: itemLabel })}
               onClick={() => setMode("confirm-delete")}
               className="hover:text-destructive"
             >
@@ -106,7 +109,7 @@ export function EditableItem({
           <div className="flex flex-col gap-2">
             {edit}
             <Button type="button" size="sm" variant="ghost" className="w-fit" onClick={() => setMode("view")}>
-              Cancelar edición
+              {d.common.cancelEdit}
             </Button>
           </div>
         </EditableItemContext.Provider>
@@ -118,10 +121,10 @@ export function EditableItem({
           <p className="text-sm text-muted-foreground">{deleteConfirm}</p>
           <div className="flex gap-2">
             <Button type="submit" size="sm" variant="destructive" disabled={isDeleting}>
-              {isDeleting ? "Eliminando…" : "Sí, eliminar"}
+              {isDeleting ? d.common.deleting : d.common.yesDelete}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setMode("view")} disabled={isDeleting}>
-              Cancelar
+              {d.common.cancel}
             </Button>
           </div>
           {deleteState.error ? <p className="text-sm text-destructive">{deleteState.error}</p> : null}

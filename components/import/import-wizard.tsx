@@ -12,15 +12,14 @@ import { MAX_IMPORT_BYTES } from "@/lib/core/import/limits";
 import { guessMapping } from "@/lib/core/import/preview";
 import { parseDateOnly } from "@/lib/core/import/values";
 import { commitImportAction, previewImportAction, type CommitState, type PreviewState } from "@/lib/data/import/actions";
-import { formatMoney } from "@/lib/format";
+import { interpolate, plural } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 interface ImportWizardProps {
   accounts: { id: string; name: string }[];
   categories: CategoryOptionGroup[];
 }
-
-const STATUS_LABEL = { OK: "Se importa", DUPLICATE: "Duplicado", ERROR: "Error" } as const;
 
 export function ImportWizard({ accounts, categories }: ImportWizardProps) {
   const [preview, previewAction, isPreviewing] = useActionState(previewImportAction, {} as PreviewState);
@@ -32,9 +31,13 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
   const [hasHeader, setHasHeader] = useState(true);
   const [signMode, setSignMode] = useState<"SIGNED" | "ALL_EXPENSES">("SIGNED");
   const [previewedConfig, setPreviewedConfig] = useState<string | null>(null);
+  const { d, f, locale } = useI18n();
+  const t = d.importer.wizard;
 
   const firstRow = useMemo(() => (text ? (parseCsv(text)[0] ?? []) : []), [text]);
-  const columns = firstRow.map((value, index) => (hasHeader ? value || `Columna ${index + 1}` : `Columna ${index + 1} (${value})`));
+  const columns = firstRow.map((value, index) =>
+    hasHeader ? value || interpolate(t.column, { n: index + 1 }) : interpolate(t.columnSample, { n: index + 1, value }),
+  );
   const config = JSON.stringify({ text: text.length, fileName, mapping, hasHeader, signMode });
   const previewIsCurrent = previewedConfig === config && preview.rows !== undefined;
   const hasExpenses = preview.rows?.some((row) => row.status === "OK" && row.kind === "EXPENSE");
@@ -59,7 +62,7 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
     setPreviewedConfig(null);
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) {
-      setFileError(`El archivo supera el máximo de ${MAX_IMPORT_BYTES / 1000} KB.`);
+      setFileError(interpolate(t.fileTooLarge, { kb: MAX_IMPORT_BYTES / 1000 }));
       return;
     }
     const content = await file.text();
@@ -79,13 +82,16 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
   if (commit.success && commit.result) {
     return (
       <div role="status" className="flex flex-col gap-3 rounded-3xl p-6 neu-raised">
-        <p className="text-lg font-extrabold">Importación completa</p>
+        <p className="text-lg font-extrabold">{t.done}</p>
         <p className="text-sm text-muted-foreground">
-          Se importaron {commit.result.imported} movimientos. Se omitieron {commit.result.duplicates} duplicados y{" "}
-          {commit.result.errors} filas con errores.
+          {interpolate(t.doneDetail, {
+            imported: commit.result.imported,
+            duplicates: commit.result.duplicates,
+            errors: commit.result.errors,
+          })}
         </p>
         <Button type="button" className="w-fit" onClick={() => window.location.reload()}>
-          Importar otro archivo
+          {t.another}
         </Button>
       </div>
     );
@@ -95,14 +101,14 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
     <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
       <FormHeading
         icon={<FileUp />}
-        title="Importar extracto bancario"
-        description="Sube un CSV de tu banco: revisas cada fila antes de que se registre."
+        title={t.title}
+        description={t.description}
       />
       <input type="hidden" name="text" value={text} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-2 lg:col-span-2">
-          <Label htmlFor="file">Archivo CSV</Label>
+          <Label htmlFor="file">{t.file}</Label>
           <input
             id="file"
             type="file"
@@ -113,7 +119,7 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
           {fileError ? <p className="text-sm text-destructive">{fileError}</p> : null}
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="accountId">Cuenta del extracto</Label>
+          <Label htmlFor="accountId">{t.account}</Label>
           <NativeSelect id="accountId" name="accountId">
             {accounts.map((account) => (
               <option key={account.id} value={account.id}>
@@ -126,12 +132,12 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
 
       {text ? (
         <fieldset className="grid grid-cols-1 gap-4 rounded-2xl p-4 neu-inset-sm sm:grid-cols-2 lg:grid-cols-4">
-          <legend className="sr-only">Columnas del archivo</legend>
+          <legend className="sr-only">{t.columns}</legend>
           {(
             [
-              ["date", "dateColumn", "Columna de fecha"],
-              ["description", "descriptionColumn", "Columna de descripción"],
-              ["amount", "amountColumn", "Columna de monto"],
+              ["date", "dateColumn", t.dateColumn],
+              ["description", "descriptionColumn", t.descriptionColumn],
+              ["amount", "amountColumn", t.amountColumn],
             ] as const
           ).map(([key, name, label]) => (
             <div key={key} className="flex flex-col gap-2">
@@ -142,7 +148,7 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
                 value={mapping[key]}
                 onChange={(event) => setMapping((current) => ({ ...current, [key]: event.target.value }))}
               >
-                <option value="">Elegir…</option>
+                <option value="">{t.choose}</option>
                 {columns.map((columnName, index) => (
                   <option key={index} value={index}>
                     {columnName}
@@ -152,15 +158,15 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
             </div>
           ))}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="signMode">Montos</Label>
+            <Label htmlFor="signMode">{t.amounts}</Label>
             <NativeSelect
               id="signMode"
               name="signMode"
               value={signMode}
               onChange={(event) => setSignMode(event.target.value as "SIGNED" | "ALL_EXPENSES")}
             >
-              <option value="SIGNED">Negativo = gasto, positivo = ingreso</option>
-              <option value="ALL_EXPENSES">Todos son gastos</option>
+              <option value="SIGNED">{t.signed}</option>
+              <option value="ALL_EXPENSES">{t.allExpenses}</option>
             </NativeSelect>
           </div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-4">
@@ -171,7 +177,7 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
               onChange={(event) => setHasHeader(event.target.checked)}
               className="size-4 accent-primary"
             />
-            La primera fila es el encabezado
+            {t.hasHeader}
           </label>
         </fieldset>
       ) : (
@@ -187,19 +193,19 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
         className="w-fit"
         size="lg"
       >
-        {isPreviewing ? "Leyendo..." : previewIsCurrent ? "Actualizar vista previa" : "Ver vista previa"}
+        {isPreviewing ? t.reading : previewIsCurrent ? t.refresh : t.preview}
       </Button>
 
       {previewIsCurrent && preview.rows && preview.summary ? (
-        <section className="flex flex-col gap-4" aria-label="Vista previa de la importación">
+        <section className="flex flex-col gap-4" aria-label={t.previewLabel}>
           <p className="text-sm" data-testid="import-summary">
-            <strong>{preview.summary.ok}</strong> para importar · <strong>{preview.summary.duplicates}</strong> duplicados ·{" "}
-            <strong>{preview.summary.errors}</strong> con errores
+            <strong>{preview.summary.ok}</strong> {t.summaryOk} · <strong>{preview.summary.duplicates}</strong> {t.summaryDuplicates} ·{" "}
+            <strong>{preview.summary.errors}</strong> {t.summaryErrors}
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {hasExpenses ? (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="defaultExpenseCategoryId">Categoría por defecto para gastos</Label>
+                <Label htmlFor="defaultExpenseCategoryId">{t.defaultExpense}</Label>
                 <NativeSelect id="defaultExpenseCategoryId" name="defaultExpenseCategoryId">
                   <CategoryOptions categories={categories} kind="EXPENSE" />
                 </NativeSelect>
@@ -207,9 +213,9 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
             ) : null}
             {hasIncomes ? (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="defaultIncomeCategoryId">Categoría por defecto para ingresos</Label>
+                <Label htmlFor="defaultIncomeCategoryId">{t.defaultIncome}</Label>
                 <NativeSelect id="defaultIncomeCategoryId" name="defaultIncomeCategoryId">
-                  <option value="">Sin categoría (crea una de ingreso)</option>
+                  <option value="">{t.noIncomeCategory}</option>
                   <CategoryOptions categories={categories} kind="INCOME" />
                 </NativeSelect>
               </div>
@@ -217,15 +223,15 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
           </div>
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[640px] border-separate border-spacing-y-1.5 text-sm">
-              <caption className="sr-only">Filas del archivo</caption>
+              <caption className="sr-only">{t.rowsCaption}</caption>
               <thead>
                 <tr className="text-left text-xs font-semibold text-muted-foreground">
-                  <th className="px-3">Línea</th>
-                  <th className="px-3">Fecha</th>
-                  <th className="px-3">Descripción</th>
-                  <th className="px-3 text-right">Monto</th>
-                  <th className="px-3">Categoría</th>
-                  <th className="px-3">Estado</th>
+                  <th className="px-3">{t.line}</th>
+                  <th className="px-3">{t.date}</th>
+                  <th className="px-3">{t.descriptionHeader}</th>
+                  <th className="px-3 text-right">{t.amount}</th>
+                  <th className="px-3">{t.category}</th>
+                  <th className="px-3">{t.state}</th>
                 </tr>
               </thead>
               <tbody>
@@ -242,23 +248,23 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
                       className="px-3 py-2 text-right font-bold tabular-nums"
                       style={row.kind === "INCOME" ? { color: "var(--color-status-good)" } : undefined}
                     >
-                      {row.amount === null ? "—" : `${row.kind === "INCOME" ? "+" : "−"}${formatMoney(row.amount)}`}
+                      {row.amount === null ? "—" : `${row.kind === "INCOME" ? "+" : "−"}${f.money(row.amount)}`}
                     </td>
                     <td className="px-3 py-2">
                       {row.status === "OK" && row.kind ? (
                         <NativeSelect
                           name={`category:${row.line}`}
                           defaultValue={row.suggestedCategoryId ?? ""}
-                          aria-label={`Categoría de la línea ${row.line}`}
+                          aria-label={interpolate(t.categoryOfLine, { line: row.line })}
                           className="h-9 min-w-40"
                         >
-                          <option value="">Por defecto</option>
+                          <option value="">{t.byDefault}</option>
                           <CategoryOptions categories={categories} kind={row.kind} />
                         </NativeSelect>
                       ) : null}
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      <span className="font-bold">{STATUS_LABEL[row.status]}</span>
+                      <span className="font-bold">{t.status[row.status]}</span>
                       {row.error ? <span className="block text-destructive">{row.error}</span> : null}
                     </td>
                   </tr>
@@ -278,7 +284,7 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
             className="w-fit"
             size="lg"
           >
-            {isCommitting ? "Importando..." : `Importar ${preview.summary.ok} movimientos`}
+            {isCommitting ? t.importing : plural(locale, t.submit, preview.summary.ok)}
           </Button>
         </section>
       ) : null}

@@ -2,13 +2,13 @@ import { getDashboardSummary } from "@/lib/data/repositories/dashboard-repositor
 import { computeBudgetAlerts, type CategoryAlert } from "@/lib/data/repositories/insights-repository";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
 import type { TransactionClient } from "@/lib/data/with-org-context";
+import { getDictionary } from "@/lib/i18n/dictionary";
+import { createFormatters } from "@/lib/i18n/format";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/locales";
+import { alertNotificationTitle, budgetAlertMessageData, notificationTexts } from "@/lib/i18n/notifications";
 
-const ALERT_TYPE_LABEL: Record<CategoryAlert["type"], string> = {
-  THRESHOLD: "Alerta de presupuesto",
-  PROJECTION: "Proyección de gasto",
-  VELOCITY: "Ritmo de gasto",
-  IDLE: "Bajo uso del presupuesto",
-};
+/** Textos de un idioma sin depender de la petición (el cron no tiene cookie ni cabeceras). */
+const textsFor = (locale: Locale) => ({ d: getDictionary(locale), f: createFormatters(locale) });
 
 /**
  * Un destinatario de una alerta recién creada/reactivada — misma forma que
@@ -97,9 +97,14 @@ export async function syncBudgetAlerts(tx: TransactionClient, organizationId: st
 
     created += 1;
 
-    const members = await tx.membership.findMany({ where: { organizationId }, select: { userId: true } });
+    const members = await tx.membership.findMany({
+      where: { organizationId },
+      select: { userId: true, user: { select: { locale: true } } },
+    });
     if (members.length > 0) {
-      const title = `${info.categoryName}: ${ALERT_TYPE_LABEL[alert.type]}`;
+      // title/body en español quedan como respaldo; messageData permite mostrarla en el idioma de quien la lee.
+      const title = alertNotificationTitle(textsFor(DEFAULT_LOCALE), info.categoryName, alert.type);
+      const messageData = budgetAlertMessageData(alert, info.categoryName);
       // In-app respeta la preferencia de cada persona (por defecto, activada).
       // Los canales externos se filtran después, en NotificationService.
       const inAppRecipients = await notificationRepository.recipientsFor(
@@ -116,16 +121,20 @@ export async function syncBudgetAlerts(tx: TransactionClient, organizationId: st
             type: alert.severity,
             title,
             body: alert.message,
+            messageData,
           })),
         });
       }
       for (const member of members) {
+        // El correo sale en el idioma que la persona eligió en la app (español si nunca eligió).
+        const texts = textsFor(isLocale(member.user.locale) ? member.user.locale : DEFAULT_LOCALE);
+        const rendered = notificationTexts(texts, { title, body: alert.message, messageData });
         notifications.push({
           userId: member.userId,
           type: alert.severity,
           alertType: alert.type,
-          title,
-          body: alert.message,
+          title: rendered.title,
+          body: rendered.body,
         });
       }
     }

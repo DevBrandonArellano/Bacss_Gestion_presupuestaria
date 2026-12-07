@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { createBudgetAction, updateBudgetAction, type BudgetActionState } from "@/lib/data/budgets/actions";
+import { useI18n } from "@/components/i18n/i18n-provider";
+import { interpolate } from "@/lib/i18n/translate";
 
 export interface BudgetFormValues {
   id: string;
@@ -30,13 +32,7 @@ interface BudgetFormProps {
 
 const initialState: BudgetActionState = {};
 
-const PERIOD_OPTIONS = [
-  { value: "MONTHLY", label: "Mensual" },
-  { value: "QUARTERLY", label: "Trimestral" },
-  { value: "SEMIANNUAL", label: "Semestral" },
-  { value: "ANNUAL", label: "Anual" },
-  { value: "CUSTOM", label: "Personalizado" },
-];
+const PERIOD_OPTIONS = ["MONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL", "CUSTOM"] as const;
 
 export function BudgetForm({ categories, budget }: BudgetFormProps) {
   // Valores congelados al montar: la revalidación tras guardar no debe cambiar los defaultValue.
@@ -44,6 +40,8 @@ export function BudgetForm({ categories, budget }: BudgetFormProps) {
   const isEdit = Boolean(budget);
   const [state, formAction, isPending] = useActionState(isEdit ? updateBudgetAction : createBudgetAction, initialState);
   const { close } = useEditableItem();
+  const { d, f } = useI18n();
+  const t = d.catalog.budgets.form;
   const uid = useId();
   const fid = (name: string) => (isEdit ? `${name}-${uid}` : name);
 
@@ -68,33 +66,33 @@ export function BudgetForm({ categories, budget }: BudgetFormProps) {
       {isEdit ? (
         <input type="hidden" name="id" value={initial!.id} />
       ) : (
-        <FormHeading icon={<PiggyBank />} title="Nuevo presupuesto" description="Define el período, el total y cómo se reparte." />
+        <FormHeading icon={<PiggyBank />} title={t.title} description={t.description} />
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor={fid("name")}>Nombre</Label>
-          <Input id={fid("name")} name="name" placeholder="Agosto 2026" defaultValue={initial?.name} required />
+          <Label htmlFor={fid("name")}>{t.name}</Label>
+          <Input id={fid("name")} name="name" placeholder={t.namePlaceholder} defaultValue={initial?.name} required />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={fid("periodType")}>Período</Label>
+          <Label htmlFor={fid("periodType")}>{t.period}</Label>
           <NativeSelect id={fid("periodType")} name="periodType" defaultValue={initial?.periodType ?? "MONTHLY"}>
-            {PERIOD_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {PERIOD_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {d.catalog.budgets.periods[value]}
               </option>
             ))}
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={fid("startDate")}>Fecha inicial</Label>
+          <Label htmlFor={fid("startDate")}>{t.startDate}</Label>
           <Input id={fid("startDate")} name="startDate" type="date" defaultValue={initial?.startDate} required />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={fid("endDate")}>Fecha final</Label>
+          <Label htmlFor={fid("endDate")}>{t.endDate}</Label>
           <Input id={fid("endDate")} name="endDate" type="date" defaultValue={initial?.endDate} required />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={fid("totalAmount")}>Presupuesto total</Label>
+          <Label htmlFor={fid("totalAmount")}>{t.total}</Label>
           <Input
             id={fid("totalAmount")}
             name="totalAmount"
@@ -113,16 +111,16 @@ export function BudgetForm({ categories, budget }: BudgetFormProps) {
             defaultChecked={initial?.allowFlexible}
             className="size-5 cursor-pointer rounded-md accent-primary"
           />
-          <Label htmlFor={fid("allowFlexible")}>Permitir presupuesto flexible</Label>
+          <Label htmlFor={fid("allowFlexible")}>{t.flexible}</Label>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-x-8 gap-y-3 rounded-2xl p-4 neu-inset-sm md:grid-cols-2">
         <div className="flex flex-col gap-0.5 md:col-span-2">
-          <span className="text-sm font-bold">Asignación por categoría</span>
+          <span className="text-sm font-bold">{t.allocation}</span>
           {isEdit ? (
             <span className="text-xs text-muted-foreground">
-              Pon $0 para quitar una categoría; si ya tiene gastos en el período, se conserva en $0.
+              {interpolate(t.allocationHint, { zero: f.moneyShort(0) })}
             </span>
           ) : null}
         </div>
@@ -135,7 +133,7 @@ export function BudgetForm({ categories, budget }: BudgetFormProps) {
               type="number"
               step="0.01"
               min="0"
-              aria-label={`Monto asignado a ${category.name}`}
+              aria-label={interpolate(t.allocationFor, { name: category.name })}
               defaultValue={amountByCategory.get(category.id) ?? 0}
               className="max-w-[140px]"
             />
@@ -145,7 +143,7 @@ export function BudgetForm({ categories, budget }: BudgetFormProps) {
 
       {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
       <Button type="submit" size="lg" className="w-fit" disabled={isPending}>
-        {isEdit ? (isPending ? "Guardando..." : "Guardar cambios") : isPending ? "Creando..." : "Crear presupuesto"}
+        {isEdit ? (isPending ? d.common.saving : d.common.saveChanges) : isPending ? t.creating : t.submit}
       </Button>
     </form>
   );

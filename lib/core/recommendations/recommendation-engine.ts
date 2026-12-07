@@ -46,6 +46,12 @@ function detectOverbudgetRisk(cat: CategoryRecommendationInput): Recommendation 
   return {
     type: "OVERBUDGET_RISK",
     priority: priorityForStatus(status.status),
+    params: {
+      category: categoryName,
+      percent,
+      days: remainingDays,
+      ...(cat.historicalAveragePercentUsed !== undefined ? { avg: displayPercent(cat.historicalAveragePercentUsed) } : {}),
+    },
     whatDetected: `${categoryName} ha consumido el ${percent}% de su presupuesto con ${remainingDays} días restantes.`,
     why,
     suggestion: `Podrías revisar los gastos recientes de ${categoryName} para evaluar si conviene ajustarlos.`,
@@ -65,6 +71,11 @@ function detectLowUsage(
   return {
     type: "LOW_USAGE",
     priority: "LOW",
+    params: {
+      category: cat.categoryName,
+      threshold: config.lowUsageThreshold,
+      avg: displayPercent(cat.historicalAveragePercentUsed),
+    },
     whatDetected: `${cat.categoryName} ha usado consistentemente menos del ${config.lowUsageThreshold}% de su presupuesto (histórico: ${displayPercent(cat.historicalAveragePercentUsed)}%).`,
     why: "Esta categoría presenta un nivel de utilización inferior al esperado de forma sostenida.",
     suggestion: `Podrías revisar si el presupuesto asignado a ${cat.categoryName} sigue siendo el adecuado.`,
@@ -83,6 +94,11 @@ function detectAcceleratedSpending(
   return {
     type: "ACCELERATED_SPENDING",
     priority: "MEDIUM",
+    params: {
+      category: cat.categoryName,
+      used: displayPercent(cat.status.percentUsed),
+      avg: displayPercent(cat.historicalAveragePercentUsed),
+    },
     whatDetected: `${cat.categoryName} está consumiendo su presupuesto más rápido que en períodos anteriores (${displayPercent(cat.status.percentUsed)}% vs. promedio histórico de ${displayPercent(cat.historicalAveragePercentUsed)}%).`,
     why: "La desviación respecto al promedio histórico supera el umbral configurado.",
     suggestion: `Podrías revisar qué gastos de ${cat.categoryName} explican este aumento.`,
@@ -143,6 +159,13 @@ export function detectReallocationOpportunities(
     recommendations.push({
       type: "REALLOCATION_OPPORTUNITY",
       priority: priorityForStatus(risky.status.status),
+      params: {
+        category: risky.categoryName,
+        donor: donor.categoryName,
+        availableCents: donor.status.available,
+        unused: 100 - displayPercent(donor.status.percentUsed),
+        amountCents: suggestedAmount,
+      },
       whatDetected: `${risky.categoryName} presenta riesgo de superar su presupuesto.`,
       why: `${donor.categoryName} tiene ${money(donor.status.available)} disponibles (${100 - displayPercent(donor.status.percentUsed)}% de su presupuesto sin usar).`,
       suggestion: `Considera revisar una redistribución de hasta ${money(suggestedAmount)} desde ${donor.categoryName} hacia ${risky.categoryName}.`,

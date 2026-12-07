@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { Building2 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { NativeSelect } from "@/components/ui/native-select";
 import { switchOrganizationAction } from "@/lib/data/organizations/actions";
 
@@ -14,6 +15,7 @@ export interface OrganizationSwitcherOption {
 /** Organización activa; con más de una, un selector que cambia al elegir (la membresía se valida en el servidor). */
 export function OrganizationSwitcher({ organizations, activeId }: { organizations: OrganizationSwitcherOption[]; activeId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const { d } = useI18n();
   const active = organizations.find((o) => o.organizationId === activeId);
 
   if (organizations.length < 2) {
@@ -28,7 +30,7 @@ export function OrganizationSwitcher({ organizations, activeId }: { organization
   return (
     <form ref={formRef} action={switchOrganizationAction} className="flex min-w-0 items-center">
       <label htmlFor="organizationId" className="sr-only">
-        Organización activa
+        {d.shell.organization.label}
       </label>
       <NativeSelect
         id="organizationId"
@@ -45,7 +47,7 @@ export function OrganizationSwitcher({ organizations, activeId }: { organization
         ))}
       </NativeSelect>
       <noscript>
-        <button type="submit">Cambiar</button>
+        <button type="submit">{d.shell.organization.switch}</button>
       </noscript>
     </form>
   );

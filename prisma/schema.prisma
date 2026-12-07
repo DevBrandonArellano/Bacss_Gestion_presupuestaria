@@ -34,6 +34,8 @@ model User {
   emailVerified Boolean  @default(false)
   name          String
   image         String?
+  /// Idioma elegido (es/en/fr/pt). Para correos y notificaciones que se generan sin una petición (cron).
+  locale        String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -782,6 +784,8 @@ model Notification {
   type          NotificationType
   title         String
   body          String
+  /// Código y datos de la alerta para mostrarla en el idioma de quien la lee; title/body quedan como respaldo.
+  messageData   Json?
   status        NotificationStatus @default(UNREAD)
   createdAt     DateTime           @default(now())
 

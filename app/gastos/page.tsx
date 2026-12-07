@@ -16,12 +16,16 @@ import { categoryRepository } from "@/lib/data/repositories/category-repository"
 import { expenseRepository } from "@/lib/data/repositories/expense-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 import { deleteExpenseAction } from "@/lib/data/expenses/actions";
-import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
+import { toDateInputValue } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate, plural } from "@/lib/i18n/translate";
 
 export default async function ExpensesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canWrite = can(context.role, "movements:write");
+  const { d, f, locale } = await getI18n();
+  const t = d.movements;
 
   const [categories, accounts, expenses] = await withOrgContext(context.organizationId, async (tx) => [
     await categoryRepository.listByOrganization(tx, context.organizationId),
@@ -36,17 +40,17 @@ export default async function ExpensesPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Gastos" description="Registra y revisa en qué se va tu dinero." icon={<ArrowUpCircle />} />
+      <PageHeader title={t.expenses.title} description={t.expenses.description} icon={<ArrowUpCircle />} />
 
       {!canWrite ? (
         <ReadOnlyNotice role={context.role} permission="movements:write" />
       ) : accounts.length === 0 || expenseCategories.length === 0 ? (
         <SetupNeeded
           icon={<Receipt />}
-          action="registrar gastos"
+          action={t.expenses.setupAction}
           missing={[
-            ...(accounts.length === 0 ? [{ label: "Crear una cuenta", href: "/cuentas" }] : []),
-            ...(expenseCategories.length === 0 ? [{ label: "Crear una categoría de gasto", href: "/categorias" }] : []),
+            ...(accounts.length === 0 ? [{ label: t.setup.createAccount, href: "/cuentas" }] : []),
+            ...(expenseCategories.length === 0 ? [{ label: t.setup.createExpenseCategory, href: "/categorias" }] : []),
           ]}
         />
       ) : (
@@ -56,14 +60,14 @@ export default async function ExpensesPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Historial</CardTitle>
+            <CardTitle>{t.history}</CardTitle>
             <CardDescription>
-              {expenses.length} {expenses.length === 1 ? "gasto" : "gastos"} · total {formatMoney(total)}
+              {interpolate(t.summary, { count: plural(locale, t.expenses.count, expenses.length), total: f.money(total) })}
             </CardDescription>
           </div>
         </CardHeader>
         {expenses.length === 0 ? (
-          <EmptyState icon={<Receipt />}>Todavía no registras gastos.</EmptyState>
+          <EmptyState icon={<Receipt />}>{t.expenses.empty}</EmptyState>
         ) : (
           <ul className="flex flex-col gap-1">
             {expenses.map((expense) => (
@@ -73,7 +77,7 @@ export default async function ExpensesPage() {
                 id={expense.id}
                 itemLabel={expense.description}
                 deleteAction={deleteExpenseAction}
-                deleteConfirm={`¿Eliminar "${expense.description}" (${formatMoney(Number(expense.amount))})? Se descontará de los totales y quedará registrado en la auditoría.`}
+                deleteConfirm={interpolate(t.expenses.deleteConfirm, { name: expense.description, amount: f.money(Number(expense.amount)) })}
                 edit={
                   <ExpenseForm
                     categories={expenseCategories}
@@ -97,11 +101,11 @@ export default async function ExpensesPage() {
                   title={expense.description}
                   meta={
                     <>
-                      {formatDate(expense.date)} · {expense.category.name}
+                      {f.date(expense.date)} · {expense.category.name}
                       {expense.subcategory ? ` / ${expense.subcategory.name}` : ""} · {expense.account.name}
                     </>
                   }
-                  amount={formatMoney(Number(expense.amount))}
+                  amount={f.money(Number(expense.amount))}
                 />
               </EditableItem>
             ))}

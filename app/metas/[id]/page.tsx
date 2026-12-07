@@ -4,7 +4,7 @@ import { ArrowDownCircle, ArrowLeft, ArrowUpCircle, Target, Trash2 } from "lucid
 import { ContributionForm } from "@/components/goals/contribution-form";
 import { goalHint } from "@/components/goals/goal-card";
 import { GoalEditToggle } from "@/components/goals/goal-edit-toggle";
-import { GOAL_PRIORITY_LABEL, GOAL_STATUS_META } from "@/components/goals/goal-meta";
+import { GOAL_STATUS_META } from "@/components/goals/goal-meta";
 import { GoalProgressBar } from "@/components/goals/goal-progress-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
@@ -20,7 +20,9 @@ import { RecordNotFoundError } from "@/lib/data/errors";
 import { deleteContributionAction, deleteGoalAction } from "@/lib/data/goals/actions";
 import { goalRepository } from "@/lib/data/repositories/goal-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney, toDateInputValue, todayDateOnly } from "@/lib/format";
+import { toDateInputValue, todayDateOnly } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 async function loadGoal(organizationId: string, id: string, today: Date) {
   try {
@@ -35,6 +37,9 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canWrite = can(context.role, "goals:write");
+  const i18n = await getI18n();
+  const { d, f } = i18n;
+  const t = d.goals.detail;
 
   const { id } = await props.params;
   const today = todayDateOnly();
@@ -48,41 +53,41 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
         href="/metas"
         className="flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" aria-hidden /> Metas
+        <ArrowLeft className="size-4" aria-hidden /> {d.goals.title}
       </Link>
       <PageHeader
         title={goal.name}
-        description={`Prioridad ${GOAL_PRIORITY_LABEL[goal.priority].toLowerCase()}${goal.targetDate ? ` · para el ${formatDate(goal.targetDate)}` : ""}`}
+        description={`${d.goals.priorityLine[goal.priority]}${goal.targetDate ? interpolate(d.goals.forDate, { date: f.date(goal.targetDate) }) : ""}`}
         icon={<Target />}
       />
 
-      <section className="flex flex-col gap-4 rounded-3xl p-5 neu-raised sm:p-6" aria-label="Progreso de la meta">
+      <section className="flex flex-col gap-4 rounded-3xl p-5 neu-raised sm:p-6" aria-label={t.progress}>
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <span data-testid="goal-current" className="text-3xl font-extrabold">
-            {formatMoney(goal.currentAmount)}
+            {f.money(goal.currentAmount)}
           </span>
           <span className="text-sm text-muted-foreground">
-            de {formatMoney(goal.targetAmount)} · <span data-testid="goal-percent">{progress.percent}%</span> ·{" "}
+            {interpolate(d.goals.ofTarget, { amount: f.money(goal.targetAmount) })} · <span data-testid="goal-percent">{progress.percent}%</span> ·{" "}
             <span className="font-bold" style={{ color: status.color }}>
-              {status.label}
+              {d.goals.status[goal.progress.status]}
             </span>
           </span>
         </div>
         <GoalProgressBar name={goal.name} percent={progress.percent} color={status.color} />
-        <p className="text-sm">{goalHint(goal)}</p>
+        <p className="text-sm">{goalHint(goal, i18n)}</p>
         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
           <div className="rounded-2xl p-3 neu-inset-sm">
-            <dt className="text-xs text-muted-foreground">Falta</dt>
-            <dd className="font-bold tabular-nums">{formatMoney(fromCents(progress.remainingCents))}</dd>
+            <dt className="text-xs text-muted-foreground">{t.remaining}</dt>
+            <dd className="font-bold tabular-nums">{f.money(fromCents(progress.remainingCents))}</dd>
           </div>
           <div className="rounded-2xl p-3 neu-inset-sm">
-            <dt className="text-xs text-muted-foreground">Ritmo (últimos 3 meses)</dt>
-            <dd className="font-bold tabular-nums">{formatMoney(fromCents(progress.monthlyPaceCents))} / mes</dd>
+            <dt className="text-xs text-muted-foreground">{t.pace}</dt>
+            <dd className="font-bold tabular-nums">{interpolate(t.perMonth, { amount: f.money(fromCents(progress.monthlyPaceCents)) })}</dd>
           </div>
           <div className="rounded-2xl p-3 neu-inset-sm">
-            <dt className="text-xs text-muted-foreground">Necesario por mes</dt>
+            <dt className="text-xs text-muted-foreground">{t.needed}</dt>
             <dd className="font-bold tabular-nums">
-              {progress.monthlyNeededCents === null ? "Sin fecha meta" : formatMoney(fromCents(progress.monthlyNeededCents))}
+              {progress.monthlyNeededCents === null ? t.noDate : f.money(fromCents(progress.monthlyNeededCents))}
             </dd>
           </div>
         </dl>
@@ -94,10 +99,10 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
           <ConfirmActionButton
             action={deleteGoalAction}
             id={goal.id}
-            confirm="Se borrará la meta con todo su historial de aportes. Tus cuentas no cambian."
-            confirmLabel="Sí, eliminar meta"
+            confirm={t.deleteConfirm}
+            confirmLabel={t.deleteYes}
           >
-            <Trash2 aria-hidden /> Eliminar meta
+            <Trash2 aria-hidden /> {t.delete}
           </ConfirmActionButton>
         </div>
         ) : null}
@@ -106,8 +111,8 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Registrar aporte o retiro</CardTitle>
-            <CardDescription>Los aportes son un registro de lo que apartas; no mueven dinero entre tus cuentas.</CardDescription>
+            <CardTitle>{t.contributeTitle}</CardTitle>
+            <CardDescription>{t.contributeDescription}</CardDescription>
           </div>
         </CardHeader>
         {canWrite ? (
@@ -119,21 +124,21 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Historial</CardTitle>
+          <CardTitle>{t.history}</CardTitle>
         </CardHeader>
         {goal.contributions.length === 0 ? (
-          <EmptyState icon={<Target />}>Aún no hay aportes.</EmptyState>
+          <EmptyState icon={<Target />}>{t.noHistory}</EmptyState>
         ) : (
-          <ul className="flex flex-col gap-2" aria-label="Historial de aportes">
+          <ul className="flex flex-col gap-2" aria-label={t.historyLabel}>
             {goal.contributions.map((c) => (
               <li key={c.id} className="flex flex-col gap-2 rounded-2xl p-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <TransactionRow
                     icon={c.amount >= 0 ? <ArrowDownCircle /> : <ArrowUpCircle />}
                     iconColor={c.amount >= 0 ? "var(--color-status-good)" : "var(--color-chart-2)"}
-                    title={c.note ?? (c.amount >= 0 ? "Aporte" : "Retiro")}
-                    meta={formatDate(c.date)}
-                    amount={c.amount >= 0 ? `+${formatMoney(c.amount)}` : formatMoney(c.amount)}
+                    title={c.note ?? (c.amount >= 0 ? t.deposit : t.withdrawal)}
+                    meta={f.date(c.date)}
+                    amount={c.amount >= 0 ? `+${f.money(c.amount)}` : f.money(c.amount)}
                     amountColor={c.amount >= 0 ? "var(--color-status-good)" : undefined}
                   />
                 </div>
@@ -142,10 +147,10 @@ export default async function GoalDetailPage(props: PageProps<"/metas/[id]">) {
                   action={deleteContributionAction}
                   id={c.id}
                   variant="ghost"
-                  confirm="¿Borrar este movimiento de la meta?"
-                  confirmLabel="Sí, borrar"
+                  confirm={t.deleteEntryConfirm}
+                  confirmLabel={t.deleteEntryYes}
                 >
-                  <Trash2 aria-hidden /> Borrar
+                  <Trash2 aria-hidden /> {t.deleteEntry}
                 </ConfirmActionButton>
                 ) : null}
               </li>

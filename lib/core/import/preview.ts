@@ -22,11 +22,17 @@ export interface CategoryRuleInput {
 
 export type PreviewStatus = "OK" | "DUPLICATE" | "ERROR";
 
+/** Motivo de una fila con error; la interfaz lo traduce (`error` queda en español para registros y tests). */
+export type PreviewErrorCode = "invalidDate" | "invalidAmount" | "zeroAmount" | "missingDescription";
+
 export interface PreviewRow {
   /** Número de línea en el archivo (1 = primera fila, incluido el encabezado). */
   line: number;
   status: PreviewStatus;
   error: string | null;
+  errorCode: PreviewErrorCode | null;
+  /** Valor del archivo que causó el error (fecha o monto inválido). */
+  errorValue: string | null;
   date: Date | null;
   description: string;
   kind: MovementKind | null;
@@ -90,10 +96,12 @@ export function buildImportPreview(input: {
     const rawDate = cells[mapping.date] ?? "";
     const rawAmount = cells[mapping.amount] ?? "";
     const description = (cells[mapping.description] ?? "").trim().slice(0, MAX_DESCRIPTION_LENGTH);
-    const error = (message: string): PreviewRow => ({
+    const error = (message: string, code: PreviewErrorCode, value: string | null = null): PreviewRow => ({
       line,
       status: "ERROR",
       error: message,
+      errorCode: code,
+      errorValue: value,
       date: null,
       description,
       kind: null,
@@ -102,11 +110,11 @@ export function buildImportPreview(input: {
     });
 
     const date = parseDateOnly(rawDate);
-    if (!date) return result.push(error(`Fecha inválida: «${rawDate}».`));
+    if (!date) return result.push(error(`Fecha inválida: «${rawDate}».`, "invalidDate", rawDate));
     const signed = parseAmountCents(rawAmount);
-    if (signed === null) return result.push(error(`Monto inválido: «${rawAmount}».`));
-    if (signed === 0) return result.push(error("El monto es cero."));
-    if (description === "") return result.push(error("Falta la descripción."));
+    if (signed === null) return result.push(error(`Monto inválido: «${rawAmount}».`, "invalidAmount", rawAmount));
+    if (signed === 0) return result.push(error("El monto es cero.", "zeroAmount"));
+    if (description === "") return result.push(error("Falta la descripción.", "missingDescription"));
 
     const kind: MovementKind = signMode === "ALL_EXPENSES" || signed < 0 ? "EXPENSE" : "INCOME";
     const amountCents = Math.abs(signed);
@@ -121,6 +129,8 @@ export function buildImportPreview(input: {
       line,
       status: isDuplicate ? "DUPLICATE" : "OK",
       error: null,
+      errorCode: null,
+      errorValue: null,
       date,
       description,
       kind,

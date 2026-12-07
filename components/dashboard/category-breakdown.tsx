@@ -1,10 +1,12 @@
 import { STATUS_META } from "@/components/dashboard/status";
 import { displayPercent } from "@/lib/core/percent";
 import type { DashboardCategorySummary } from "@/lib/data/repositories/dashboard-repository";
-import { formatMoney } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 /** Una barra hundida por categoría, coloreada por su estado (más riesgo primero). */
-export function CategoryBreakdown({ categories }: { categories: DashboardCategorySummary[] }) {
+export async function CategoryBreakdown({ categories }: { categories: DashboardCategorySummary[] }) {
+  const { d, f } = await getI18n();
   const sorted = [...categories].sort((a, b) => b.percentUsed - a.percentUsed);
 
   return (
@@ -20,16 +22,16 @@ export function CategoryBreakdown({ categories }: { categories: DashboardCategor
                 {category.categoryName}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatMoney(category.spent)} / {formatMoney(category.budgeted)} ·{" "}
+                {f.money(category.spent)} / {f.money(category.budgeted)} ·{" "}
                 <span className="font-semibold" style={{ color: meta.colorVar }}>
-                  {displayPercent(category.percentUsed)}% · {meta.label}
+                  {interpolate(d.insights.dashboard.percentUsed, { percent: displayPercent(category.percentUsed) })} · {d.insights.status[category.status]}
                 </span>
               </span>
             </div>
             <div
               className="h-3 overflow-hidden rounded-full neu-inset-sm"
               role="progressbar"
-              aria-label={`${category.categoryName}: ${displayPercent(category.percentUsed)}% utilizado`}
+              aria-label={`${category.categoryName}: ${interpolate(d.insights.dashboard.percentUsed, { percent: displayPercent(category.percentUsed) })}`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(width)}

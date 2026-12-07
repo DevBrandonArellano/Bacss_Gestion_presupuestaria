@@ -41,7 +41,7 @@ function snapshot(transfer: Transfer) {
 
 async function validateReferences(tx: TransactionClient, organizationId: string, fields: TransferFields) {
   if (fields.fromAccountId === fields.toAccountId) {
-    throw new BusinessRuleError("La cuenta de origen y destino no pueden ser la misma.");
+    throw new BusinessRuleError("transferSameAccount");
   }
   await assertAccountOwned(tx, organizationId, fields.fromAccountId);
   await assertAccountOwned(tx, organizationId, fields.toAccountId);
@@ -49,7 +49,7 @@ async function validateReferences(tx: TransactionClient, organizationId: string,
 
 async function findOwned(tx: TransactionClient, organizationId: string, id: string) {
   const transfer = await tx.transfer.findFirst({ where: { id, organizationId } });
-  if (!transfer) throw new RecordNotFoundError("la transferencia");
+  if (!transfer) throw new RecordNotFoundError("transfer");
   return transfer;
 }
 

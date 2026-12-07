@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useId, useState } from "react";
 import { Wallet } from "lucide-react";
-import { ACCOUNT_TYPE_META } from "@/components/accounts/account-meta";
+import { ACCOUNT_TYPES } from "@/components/accounts/account-meta";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { useEditableItem } from "@/components/ui/editable-item";
 import { FormHeading } from "@/components/ui/form-heading";
@@ -32,6 +33,8 @@ export function AccountForm({ account }: { account?: AccountFormValues }) {
   const [type, setType] = useState(initial?.type ?? "BANK");
   const isCreditCard = type === "CREDIT_CARD";
   const { close } = useEditableItem();
+  const { d } = useI18n();
+  const t = d.accounts.form;
   const uid = useId();
   const fid = (name: string) => (isEdit ? `${name}-${uid}` : name);
 
@@ -56,29 +59,29 @@ export function AccountForm({ account }: { account?: AccountFormValues }) {
       ) : (
         <FormHeading
           icon={<Wallet />}
-          title="Nueva cuenta"
-          description="El saldo inicial es lo que tiene hoy; los movimientos lo actualizan."
+          title={t.title}
+          description={t.description}
           className="lg:col-span-3"
         />
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("name")}>Nombre</Label>
-        <Input id={fid("name")} name="name" placeholder="Cuenta principal" defaultValue={initial?.name} required />
+        <Label htmlFor={fid("name")}>{t.name}</Label>
+        <Input id={fid("name")} name="name" placeholder={t.namePlaceholder} defaultValue={initial?.name} required />
       </div>
       {isEdit ? null : (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="type">Tipo</Label>
+          <Label htmlFor="type">{t.type}</Label>
           <NativeSelect id="type" name="type" value={type} onChange={(event) => setType(event.target.value)}>
-            {Object.entries(ACCOUNT_TYPE_META).map(([value, meta]) => (
+            {ACCOUNT_TYPES.map((value) => (
               <option key={value} value={value}>
-                {meta.label}
+                {d.accounts.types[value]}
               </option>
             ))}
           </NativeSelect>
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("openingAmount")}>{isCreditCard ? "Deuda inicial" : "Saldo inicial"}</Label>
+        <Label htmlFor={fid("openingAmount")}>{isCreditCard ? t.openingDebt : t.openingBalance}</Label>
         <Input
           id={fid("openingAmount")}
           name="openingAmount"
@@ -91,7 +94,7 @@ export function AccountForm({ account }: { account?: AccountFormValues }) {
       {isCreditCard ? (
         <>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={fid("creditLimit")}>Cupo de la tarjeta</Label>
+            <Label htmlFor={fid("creditLimit")}>{t.creditLimit}</Label>
             <Input
               id={fid("creditLimit")}
               name="creditLimit"
@@ -102,7 +105,7 @@ export function AccountForm({ account }: { account?: AccountFormValues }) {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={fid("statementDay")}>Día de corte (opcional)</Label>
+            <Label htmlFor={fid("statementDay")}>{t.statementDay}</Label>
             <Input
               id={fid("statementDay")}
               name="statementDay"
@@ -113,14 +116,14 @@ export function AccountForm({ account }: { account?: AccountFormValues }) {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={fid("dueDay")}>Día de pago (opcional)</Label>
+            <Label htmlFor={fid("dueDay")}>{t.dueDay}</Label>
             <Input id={fid("dueDay")} name="dueDay" type="number" min="1" max="31" defaultValue={initial?.dueDay ?? undefined} />
           </div>
         </>
       ) : null}
       {state.error ? <p className="text-sm text-destructive sm:col-span-2 lg:col-span-3">{state.error}</p> : null}
       <Button type="submit" disabled={isPending} className="w-fit sm:col-span-2 lg:col-span-3" size="lg">
-        {isEdit ? (isPending ? "Guardando..." : "Guardar cambios") : isPending ? "Creando..." : "Agregar cuenta"}
+        {isEdit ? (isPending ? d.common.saving : d.common.saveChanges) : isPending ? t.creating : t.submit}
       </Button>
     </form>
   );

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { createExpenseAction, updateExpenseAction, type ActionState } from "@/lib/data/expenses/actions";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 interface CategoryOption {
   id: string;
@@ -40,12 +41,7 @@ interface ExpenseFormProps {
   expense?: ExpenseFormValues;
 }
 
-const EXPENSE_TYPES = [
-  { value: "VARIABLE", label: "Variable" },
-  { value: "FIXED", label: "Fijo" },
-  { value: "RECURRING", label: "Recurrente" },
-  { value: "EXTRAORDINARY", label: "Extraordinario" },
-];
+const EXPENSE_TYPES = ["VARIABLE", "FIXED", "RECURRING", "EXTRAORDINARY"] as const;
 
 const initialState: ActionState = {};
 
@@ -57,6 +53,8 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? categories[0]?.id ?? "");
   const subcategories = categories.find((c) => c.id === categoryId)?.subcategories ?? [];
   const { close } = useEditableItem();
+  const { d } = useI18n();
+  const t = d.movements;
   const uid = useId();
   const fid = (name: string) => (isEdit ? `${name}-${uid}` : name);
 
@@ -78,16 +76,16 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
       ) : (
         <FormHeading
           icon={<ArrowUpCircle />}
-          title="Nuevo gasto"
-          description="Se descuenta de la categoría y la cuenta elegidas."
+          title={t.expenses.formTitle}
+          description={t.expenses.formDescription}
         />
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("description")}>Descripción</Label>
+        <Label htmlFor={fid("description")}>{t.fields.description}</Label>
         <Input id={fid("description")} name="description" defaultValue={initial?.description} required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("amount")}>Monto</Label>
+        <Label htmlFor={fid("amount")}>{t.fields.amount}</Label>
         <Input
           id={fid("amount")}
           name="amount"
@@ -99,11 +97,11 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("date")}>Fecha</Label>
+        <Label htmlFor={fid("date")}>{t.fields.date}</Label>
         <Input id={fid("date")} name="date" type="date" defaultValue={initial?.date} required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("accountId")}>Cuenta</Label>
+        <Label htmlFor={fid("accountId")}>{t.fields.account}</Label>
         <NativeSelect id={fid("accountId")} name="accountId" defaultValue={initial?.accountId} required>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
@@ -113,7 +111,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("categoryId")}>Categoría</Label>
+        <Label htmlFor={fid("categoryId")}>{t.fields.category}</Label>
         <NativeSelect
           id={fid("categoryId")}
           name="categoryId"
@@ -128,7 +126,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("subcategoryId")}>Subcategoría (opcional)</Label>
+        <Label htmlFor={fid("subcategoryId")}>{t.fields.subcategory}</Label>
         <NativeSelect
           // key: al cambiar de categoría la subcategoría previa deja de ser válida.
           key={categoryId}
@@ -146,11 +144,11 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={fid("expenseType")}>Tipo</Label>
+        <Label htmlFor={fid("expenseType")}>{t.fields.type}</Label>
         <NativeSelect id={fid("expenseType")} name="expenseType" defaultValue={initial?.expenseType ?? "VARIABLE"}>
-          {EXPENSE_TYPES.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          {EXPENSE_TYPES.map((value) => (
+            <option key={value} value={value}>
+              {t.expenseTypes[value]}
             </option>
           ))}
         </NativeSelect>
@@ -158,7 +156,7 @@ export function ExpenseForm({ categories, accounts, expense }: ExpenseFormProps)
 
       {state.error ? <p className="text-sm text-destructive sm:col-span-2">{state.error}</p> : null}
       <Button type="submit" disabled={isPending} className="w-fit sm:col-span-2" size="lg">
-        {isEdit ? (isPending ? "Guardando..." : "Guardar cambios") : isPending ? "Registrando..." : "Registrar gasto"}
+        {isEdit ? (isPending ? d.common.saving : d.common.saveChanges) : isPending ? t.registering : t.expenses.submit}
       </Button>
     </form>
   );

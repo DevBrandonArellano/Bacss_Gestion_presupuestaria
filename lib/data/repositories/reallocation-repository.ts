@@ -1,5 +1,6 @@
 import { fromCents, toCents, type Cents } from "@/lib/core/money";
 import { recordAudit } from "@/lib/data/audit";
+import { BusinessRuleError, OwnershipError } from "@/lib/data/errors";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 export interface ApplyReallocationInput {
@@ -12,25 +13,23 @@ export interface ApplyReallocationInput {
   reason: string;
 }
 
-export class ReallocationNotFoundError extends Error {
+export class ReallocationNotFoundError extends OwnershipError {
   constructor() {
-    super("Una de las asignaciones no existe o no pertenece a tu organización.");
+    super("reallocationMissing");
     this.name = "ReallocationNotFoundError";
   }
 }
 
-export class ReallocationCrossBudgetError extends Error {
+export class ReallocationCrossBudgetError extends BusinessRuleError {
   constructor() {
-    super("Solo se puede redistribuir entre categorías del mismo presupuesto.");
+    super("reallocationSameBudget");
     this.name = "ReallocationCrossBudgetError";
   }
 }
 
-export class ReallocationExceedsAvailableError extends Error {
+export class ReallocationExceedsAvailableError extends BusinessRuleError {
   constructor(public readonly availableCents: Cents) {
-    super(
-      `La categoría donante solo tiene $${fromCents(availableCents).toFixed(2)} disponibles (asignado − gastado) — no se puede redistribuir más que eso.`,
-    );
+    super("reallocationExceeds", { amount: { cents: availableCents } });
     this.name = "ReallocationExceedsAvailableError";
   }
 }

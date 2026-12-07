@@ -16,12 +16,16 @@ import { categoryRepository } from "@/lib/data/repositories/category-repository"
 import { incomeRepository } from "@/lib/data/repositories/income-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 import { deleteIncomeAction } from "@/lib/data/incomes/actions";
-import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
+import { toDateInputValue } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate, plural } from "@/lib/i18n/translate";
 
 export default async function IncomesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canWrite = can(context.role, "movements:write");
+  const { d, f, locale } = await getI18n();
+  const t = d.movements;
 
   const [categories, accounts, incomes] = await withOrgContext(context.organizationId, async (tx) => [
     await categoryRepository.listByOrganization(tx, context.organizationId),
@@ -34,17 +38,17 @@ export default async function IncomesPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Ingresos" description="Todo lo que entra a tus cuentas." icon={<ArrowDownCircle />} />
+      <PageHeader title={t.incomes.title} description={t.incomes.description} icon={<ArrowDownCircle />} />
 
       {!canWrite ? (
         <ReadOnlyNotice role={context.role} permission="movements:write" />
       ) : accounts.length === 0 || incomeCategories.length === 0 ? (
         <SetupNeeded
           icon={<Banknote />}
-          action="registrar ingresos"
+          action={t.incomes.setupAction}
           missing={[
-            ...(accounts.length === 0 ? [{ label: "Crear una cuenta", href: "/cuentas" }] : []),
-            ...(incomeCategories.length === 0 ? [{ label: "Crear una categoría de ingreso (p. ej. Sueldo)", href: "/categorias#ingresos" }] : []),
+            ...(accounts.length === 0 ? [{ label: t.setup.createAccount, href: "/cuentas" }] : []),
+            ...(incomeCategories.length === 0 ? [{ label: t.setup.createIncomeCategory, href: "/categorias#ingresos" }] : []),
           ]}
         />
       ) : (
@@ -54,14 +58,14 @@ export default async function IncomesPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Historial</CardTitle>
+            <CardTitle>{t.history}</CardTitle>
             <CardDescription>
-              {incomes.length} {incomes.length === 1 ? "ingreso" : "ingresos"} · total {formatMoney(total)}
+              {interpolate(t.summary, { count: plural(locale, t.incomes.count, incomes.length), total: f.money(total) })}
             </CardDescription>
           </div>
         </CardHeader>
         {incomes.length === 0 ? (
-          <EmptyState icon={<Banknote />}>Todavía no registras ingresos.</EmptyState>
+          <EmptyState icon={<Banknote />}>{t.incomes.empty}</EmptyState>
         ) : (
           <ul className="flex flex-col gap-1">
             {incomes.map((income) => (
@@ -71,7 +75,7 @@ export default async function IncomesPage() {
                 id={income.id}
                 itemLabel={income.description}
                 deleteAction={deleteIncomeAction}
-                deleteConfirm={`¿Eliminar "${income.description}" (${formatMoney(Number(income.amount))})? Se descontará de los ingresos y quedará registrado en la auditoría.`}
+                deleteConfirm={interpolate(t.incomes.deleteConfirm, { name: income.description, amount: f.money(Number(income.amount)) })}
                 edit={
                   <IncomeForm
                     categories={incomeCategories}
@@ -93,10 +97,10 @@ export default async function IncomesPage() {
                   title={income.description}
                   meta={
                     <>
-                      {formatDate(income.date)} · {income.category.name} · {income.account.name}
+                      {f.date(income.date)} · {income.category.name} · {income.account.name}
                     </>
                   }
-                  amount={formatMoney(Number(income.amount))}
+                  amount={f.money(Number(income.amount))}
                   amountColor="var(--color-status-good)"
                 />
               </EditableItem>

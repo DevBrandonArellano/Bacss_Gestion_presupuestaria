@@ -13,13 +13,13 @@ export type { ActionState };
 const MAX_AMOUNT = 1_000_000_000;
 
 const goalFieldsSchema = z.object({
-  name: z.string().trim().min(1, "El nombre es obligatorio.").max(80),
-  targetAmount: z.coerce.number().positive("El monto objetivo debe ser mayor que cero.").max(MAX_AMOUNT),
-  targetDate: z.coerce.date({ error: "La fecha no es válida." }).nullable(),
-  priority: z.enum(["LOW", "MEDIUM", "HIGH"], { error: "Selecciona una prioridad." }),
+  name: z.string().trim().min(1, "nameRequired").max(80),
+  targetAmount: z.coerce.number().positive("goalTargetPositive").max(MAX_AMOUNT),
+  targetDate: z.coerce.date({ error: "dateInvalid" }).nullable(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH"], { error: "selectPriority" }),
 });
 
-const idSchema = z.string().min(1, "Falta el identificador.");
+const idSchema = z.string().min(1, "missingId");
 
 function readGoalFields(formData: FormData) {
   return goalFieldsSchema.safeParse({
@@ -44,7 +44,7 @@ export async function createGoalAction(_prev: ActionState, formData: FormData): 
   if (!fields.success) return validationError(fields.error.issues);
   const initial = z.coerce
     .number()
-    .min(0, "El monto inicial no puede ser negativo.")
+    .min(0, "goalInitialNegative")
     .max(MAX_AMOUNT)
     .safeParse(formData.get("initialAmount") || 0);
   if (!initial.success) return validationError(initial.error.issues);
@@ -115,9 +115,9 @@ export async function deleteGoalAction(_prev: ActionState, formData: FormData): 
 
 const contributionSchema = z.object({
   goalId: idSchema,
-  kind: z.enum(["DEPOSIT", "WITHDRAWAL"], { error: "Indica si es un aporte o un retiro." }),
-  amount: z.coerce.number().positive("El monto debe ser mayor que cero.").max(MAX_AMOUNT),
-  date: z.coerce.date({ error: "La fecha no es válida." }),
+  kind: z.enum(["DEPOSIT", "WITHDRAWAL"], { error: "selectContributionKind" }),
+  amount: z.coerce.number().positive("amountPositive").max(MAX_AMOUNT),
+  date: z.coerce.date({ error: "dateInvalid" }),
   note: z.string().trim().max(200).nullable(),
 });
 

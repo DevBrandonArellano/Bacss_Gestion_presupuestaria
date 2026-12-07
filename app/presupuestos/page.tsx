@@ -12,20 +12,16 @@ import { deleteBudgetAction } from "@/lib/data/budgets/actions";
 import { budgetRepository } from "@/lib/data/repositories/budget-repository";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate, formatMoney, toDateInputValue } from "@/lib/format";
-
-const PERIOD_LABELS: Record<string, string> = {
-  MONTHLY: "Mensual",
-  QUARTERLY: "Trimestral",
-  SEMIANNUAL: "Semestral",
-  ANNUAL: "Anual",
-  CUSTOM: "Personalizado",
-};
+import { toDateInputValue } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export default async function BudgetsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canWrite = can(context.role, "budgets:write");
+  const { d, f } = await getI18n();
+  const t = d.catalog.budgets;
 
   const [budgets, categories] = await withOrgContext(context.organizationId, async (tx) => [
     await budgetRepository.listByOrganization(tx, context.organizationId),
@@ -39,15 +35,15 @@ export default async function BudgetsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Presupuestos"
-        description="Planifica cuánto gastar por período y por categoría."
+        title={t.title}
+        description={t.description}
         icon={<PiggyBank />}
       />
 
       {canWrite ? <BudgetForm categories={expenseCategories} /> : <ReadOnlyNotice role={context.role} permission="budgets:write" />}
 
       {budgets.length === 0 ? (
-        <EmptyState icon={<PiggyBank />}>Aún no tienes presupuestos. Crea el primero con el formulario de arriba.</EmptyState>
+        <EmptyState icon={<PiggyBank />}>{t.empty}</EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {budgets.map((budget) => {
@@ -61,7 +57,7 @@ export default async function BudgetsPage() {
                 id={budget.id}
                 itemLabel={budget.name}
                 deleteAction={deleteBudgetAction}
-                deleteConfirm={`¿Eliminar el presupuesto "${budget.name}" y sus asignaciones? Los gastos registrados no se borran.`}
+                deleteConfirm={interpolate(t.deleteConfirm, { name: budget.name })}
                 className="rounded-3xl p-5 neu-raised sm:p-6 data-[editing=true]:md:col-span-2"
                 actionsAlign="start"
                 edit={
@@ -90,11 +86,11 @@ export default async function BudgetsPage() {
                       <p className="truncate text-base font-bold">{budget.name}</p>
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <CalendarDays className="size-3.5" aria-hidden />
-                        {PERIOD_LABELS[budget.periodType]} · {formatDate(budget.startDate)} – {formatDate(budget.endDate)}
+                        {t.periods[budget.periodType]} · {f.date(budget.startDate)} – {f.date(budget.endDate)}
                       </p>
                     </div>
                     <p className="rounded-full px-3 py-1 text-sm font-extrabold tabular-nums text-primary neu-inset-sm">
-                      {formatMoney(total)}
+                      {f.money(total)}
                     </p>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full neu-inset-sm" aria-hidden>
@@ -105,7 +101,7 @@ export default async function BudgetsPage() {
                       <li key={allocation.id} className="flex items-center justify-between text-sm">
                         <span>{allocation.category.name}</span>
                         <span className="font-semibold tabular-nums text-muted-foreground">
-                          {formatMoney(Number(allocation.amount))}
+                          {f.money(Number(allocation.amount))}
                         </span>
                       </li>
                     ))}

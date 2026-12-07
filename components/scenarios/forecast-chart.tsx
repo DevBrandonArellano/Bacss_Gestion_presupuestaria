@@ -2,7 +2,7 @@
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AXIS_TICK, NEU_TOOLTIP_LABEL_STYLE, NEU_TOOLTIP_STYLE } from "@/components/dashboard/chart-tooltip-style";
-import { formatMoney, formatMoneyShort } from "@/lib/format";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 export interface ForecastChartPoint {
   /** Etiqueta corta del eje (fin de la ventana, p. ej. "5 ene"). */
@@ -19,17 +19,19 @@ export interface ForecastChartPoint {
  * accesible de los mismos datos.
  */
 export function ForecastChart({ data, startBalance }: { data: ForecastChartPoint[]; startBalance: number }) {
-  const points = [{ tick: "Hoy", label: "Hoy", balance: startBalance }, ...data];
+  const { d, f } = useI18n();
+  const t = d.scenarios.forecast;
+  const points = [{ tick: t.today, label: t.today, balance: startBalance }, ...data];
   return (
     <ResponsiveContainer width="100%" height={260}>
       <LineChart data={points} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="4 6" />
         <XAxis dataKey="tick" tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-        <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={formatMoneyShort} width={64} />
+        <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={f.moneyShort} width={64} />
         <ReferenceLine y={0} stroke="var(--color-muted-foreground)" strokeDasharray="3 3" />
         <Tooltip
           cursor={{ stroke: "var(--color-muted-foreground)", strokeWidth: 1 }}
-          formatter={(value) => [formatMoney(Number(value)), "Saldo proyectado"]}
+          formatter={(value) => [f.money(Number(value)), t.chartTitle]}
           labelFormatter={(_, payload) => payload?.[0]?.payload?.label ?? ""}
           contentStyle={NEU_TOOLTIP_STYLE}
           labelStyle={NEU_TOOLTIP_LABEL_STYLE}
@@ -37,7 +39,7 @@ export function ForecastChart({ data, startBalance }: { data: ForecastChartPoint
         <Line
           type="monotone"
           dataKey="balance"
-          name="Saldo proyectado"
+          name={t.chartTitle}
           stroke="var(--color-chart-1)"
           strokeWidth={2}
           dot={{ r: 4, strokeWidth: 2, stroke: "var(--color-background)", fill: "var(--color-chart-1)" }}

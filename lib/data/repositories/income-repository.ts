@@ -50,7 +50,7 @@ async function validateReferences(tx: TransactionClient, organizationId: string,
 
 async function findOwned(tx: TransactionClient, organizationId: string, id: string) {
   const income = await tx.income.findFirst({ where: { id, organizationId } });
-  if (!income) throw new RecordNotFoundError("el ingreso");
+  if (!income) throw new RecordNotFoundError("income");
   return income;
 }
 

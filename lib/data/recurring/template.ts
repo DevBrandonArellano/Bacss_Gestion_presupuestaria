@@ -6,10 +6,10 @@ import { z } from "zod";
  * nunca se usa sin pasar por aquí.
  */
 const base = {
-  amount: z.number().positive("El monto debe ser mayor que cero.").max(1_000_000_000),
-  description: z.string().trim().min(1, "La descripción es obligatoria.").max(200),
-  accountId: z.string().min(1, "Selecciona una cuenta."),
-  categoryId: z.string().min(1, "Selecciona una categoría."),
+  amount: z.number().positive("amountPositive").max(1_000_000_000),
+  description: z.string().trim().min(1, "descriptionRequired").max(200),
+  accountId: z.string().min(1, "selectAccount"),
+  categoryId: z.string().min(1, "selectCategory"),
 };
 
 export const expenseTemplateSchema = z.object({

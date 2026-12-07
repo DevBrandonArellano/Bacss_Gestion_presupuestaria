@@ -3,11 +3,14 @@ import { LogOut, Sparkles } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { OrganizationSwitcher, type OrganizationSwitcherOption } from "@/components/layout/organization-switcher";
+import { LanguageSelect } from "@/components/i18n/language-select";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/data/auth/actions";
+import { getI18n } from "@/lib/i18n/server";
 
-function Brand() {
+async function Brand() {
+  const { d } = await getI18n();
   return (
     <div className="flex items-center gap-3">
       <span
@@ -17,8 +20,8 @@ function Brand() {
         <Sparkles className="size-5" />
       </span>
       <div className="flex flex-col leading-tight">
-        <span className="text-sm font-extrabold tracking-tight">Gestión</span>
-        <span className="text-xs font-medium text-muted-foreground">Presupuestaria</span>
+        <span className="text-sm font-extrabold tracking-tight">{d.shell.brand.top}</span>
+        <span className="text-xs font-medium text-muted-foreground">{d.shell.brand.bottom}</span>
       </div>
     </div>
   );
@@ -29,7 +32,7 @@ function initials(email: string): string {
 }
 
 /** Marco de la app autenticada: barra lateral neumórfica + barra superior. */
-export function AppShell({
+export async function AppShell({
   email,
   unreadCount,
   organizations,
@@ -44,18 +47,20 @@ export function AppShell({
   canSeeAudit: boolean;
   children: React.ReactNode;
 }) {
+  const { d } = await getI18n();
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="z-10 flex flex-col gap-4 pt-4 print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-6 lg:px-5 lg:py-7">
         <div className="flex items-center justify-between px-4 sm:px-8 lg:px-0">
           <Brand />
-          <div className="lg:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+            <LanguageSelect />
             <ThemeToggle />
           </div>
         </div>
         <MainNav canSeeAudit={canSeeAudit} />
         <p className="hidden shrink-0 rounded-2xl p-4 text-xs leading-relaxed text-muted-foreground neu-inset-sm lg:block">
-          Las recomendaciones nunca mueven dinero sin tu confirmación.
+          {d.shell.sidebarNote}
         </p>
       </aside>
 
@@ -74,13 +79,14 @@ export function AppShell({
             </span>
             <span className="sr-only truncate text-sm font-medium sm:not-sr-only">{email}</span>
           </div>
-          <div className="hidden lg:block">
+          <div className="hidden items-center gap-3 lg:flex">
+            <LanguageSelect />
             <ThemeToggle />
           </div>
           <form action={signOut}>
             <Button type="submit" variant="outline" size="lg" className="shrink-0 rounded-full px-3 whitespace-nowrap xl:px-5">
               <LogOut aria-hidden />
-              <span className="sr-only xl:not-sr-only">Cerrar sesión</span>
+              <span className="sr-only xl:not-sr-only">{d.shell.signOut}</span>
             </Button>
           </form>
         </header>

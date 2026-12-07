@@ -11,11 +11,14 @@ import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function CategoriesPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
   const canWrite = can(context.role, "catalog:write");
+  const { d } = await getI18n();
+  const t = d.catalog.categories;
 
   const categories = await withOrgContext(context.organizationId, (tx) =>
     categoryRepository.listByOrganization(tx, context.organizationId),
@@ -25,7 +28,7 @@ export default async function CategoriesPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Categorías" description="Organiza tus gastos e ingresos (con subcategorías)." icon={<Tags />} />
+      <PageHeader title={t.title} description={t.description} icon={<Tags />} />
       {canWrite ? null : <ReadOnlyNotice role={context.role} permission="catalog:write" />}
 
       {/* Cada <section> tiene un único heading ("Gastos" / "Ingresos"): el E2E ubica la sección por él. */}
@@ -35,12 +38,12 @@ export default async function CategoriesPage() {
             <IconBubble size="sm" color="var(--color-chart-2)">
               <ArrowUpCircle />
             </IconBubble>
-            <h2 className="text-lg font-bold tracking-tight">Gastos</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t.expenses}</h2>
           </div>
           {canWrite ? <CreateCategoryForm kind="EXPENSE" /> : null}
         </div>
         {expenseCategories.length === 0 ? (
-          <EmptyState icon={<Tags />}>Sin categorías de gasto todavía.</EmptyState>
+          <EmptyState icon={<Tags />}>{t.emptyExpense}</EmptyState>
         ) : (
           <ul className="flex flex-col gap-3">
             {expenseCategories.map((category) => (
@@ -79,12 +82,12 @@ export default async function CategoriesPage() {
             <IconBubble size="sm" color="var(--color-status-good)">
               <ArrowDownCircle />
             </IconBubble>
-            <h2 className="text-lg font-bold tracking-tight">Ingresos</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t.incomes}</h2>
           </div>
           {canWrite ? <CreateCategoryForm kind="INCOME" /> : null}
         </div>
         {incomeCategories.length === 0 ? (
-          <EmptyState icon={<Tags />}>Sin categorías de ingreso todavía.</EmptyState>
+          <EmptyState icon={<Tags />}>{t.emptyIncome}</EmptyState>
         ) : (
           <ul className="flex flex-col gap-3">
             {incomeCategories.map((category) => (

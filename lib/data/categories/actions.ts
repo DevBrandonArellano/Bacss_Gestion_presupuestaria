@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actionError } from "@/lib/data/action-result";
+import { actionError, ruleError, validationError } from "@/lib/data/action-result";
 import { authorize } from "@/lib/data/auth/authorize";
 import { categoryRepository } from "@/lib/data/repositories/category-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -13,7 +13,7 @@ export interface CategoryActionState {
 }
 
 const createCategorySchema = z.object({
-  name: z.string().trim().min(1, "El nombre es obligatorio.").max(80),
+  name: z.string().trim().min(1, "nameRequired").max(80),
   kind: z.enum(["EXPENSE", "INCOME"]),
   // Los ids no son necesariamente UUID (los datos de seed usan ids deterministas),
   // así que solo validamos que sea un string no vacío.
@@ -35,7 +35,7 @@ export async function createCategoryAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
+    return validationError(parsed.error.issues);
   }
 
   try {
@@ -57,7 +57,7 @@ export async function deactivateCategoryAction(categoryId: string, force: boolea
   const { context } = access;
 
   const id = z.string().min(1).safeParse(categoryId);
-  if (!id.success) return { error: "Falta el identificador de la categoría." };
+  if (!id.success) return ruleError("missingId");
 
   try {
     await withOrgContext(context.organizationId, (tx) =>

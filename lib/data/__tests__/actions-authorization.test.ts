@@ -58,8 +58,12 @@ const EXPECTED: Record<string, Permission | null> = {
   removeMemberAction: "members:manage",
 };
 
-/** Acciones de autenticación: se ejecutan sin sesión por definición. */
-const EXEMPT_FILES = new Set(["auth"]);
+/**
+ * Sin permiso de organización: autenticación (corre sin sesión por definición)
+ * e idioma (también se elige en el login; solo toca la cookie y la fila propia
+ * del usuario en `users`, nunca datos de una organización).
+ */
+const EXEMPT_FILES = new Set(["auth", "i18n"]);
 
 const dataDir = path.join(process.cwd(), "lib", "data");
 const PERMISSION_LITERAL = `(null|"(?:${PERMISSIONS.join("|")})")`;

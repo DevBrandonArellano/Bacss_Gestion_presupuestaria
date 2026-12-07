@@ -66,14 +66,14 @@ async function validateTemplate(tx: TransactionClient, organizationId: string, v
 
 async function findRule(tx: TransactionClient, organizationId: string, id: string) {
   const rule = await tx.recurringRule.findFirst({ where: { id, organizationId } });
-  if (!rule) throw new RecordNotFoundError("la regla recurrente");
+  if (!rule) throw new RecordNotFoundError("recurringRule");
   return rule;
 }
 
 async function findPendingOccurrence(tx: TransactionClient, organizationId: string, id: string) {
   const occurrence = await tx.recurringOccurrence.findFirst({ where: { id, organizationId }, include: { rule: true } });
-  if (!occurrence) throw new RecordNotFoundError("el movimiento programado");
-  if (occurrence.status !== "PENDING") throw new BusinessRuleError("Este movimiento programado ya fue confirmado u omitido.");
+  if (!occurrence) throw new RecordNotFoundError("occurrence");
+  if (occurrence.status !== "PENDING") throw new BusinessRuleError("occurrenceResolved");
   return occurrence;
 }
 
@@ -234,7 +234,7 @@ export const recurringRepository = {
 
   async confirm(tx: TransactionClient, input: RefInput & { amount: number | null }) {
     const occurrence = await findPendingOccurrence(tx, input.organizationId, input.id);
-    if (input.amount !== null && !(input.amount > 0)) throw new BusinessRuleError("El monto debe ser mayor que cero.");
+    if (input.amount !== null && !(input.amount > 0)) throw new BusinessRuleError("amountPositive");
     await materialize(tx, occurrence.rule, occurrence, input.actorUserId, input.amount);
   },
 

@@ -8,11 +8,14 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { notificationRepository } from "@/lib/data/repositories/notification-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function NotificationSettingsPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login");
 
+  const { d } = await getI18n();
+  const t = d.notifications.settings;
   const matrix = await withOrgContext(context.organizationId, (tx) =>
     notificationRepository.getPreferences(tx, context.userId),
   );
@@ -23,19 +26,19 @@ export default async function NotificationSettingsPage() {
         href="/notificaciones"
         className="flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" aria-hidden /> Notificaciones
+        <ArrowLeft className="size-4" aria-hidden /> {d.notifications.title}
       </Link>
       <PageHeader
-        title="Preferencias de notificaciones"
-        description="Elige qué alertas quieres recibir y por dónde."
+        title={t.title}
+        description={t.description}
         icon={<BellRing />}
       />
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Alertas de presupuesto</CardTitle>
+            <CardTitle>{t.cardTitle}</CardTitle>
             <CardDescription>
-              Dentro de la app están activadas por defecto. Por correo solo te escribimos si lo activas aquí.
+              {t.cardDescription}
             </CardDescription>
           </div>
         </CardHeader>

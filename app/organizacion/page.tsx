@@ -7,12 +7,13 @@ import { InviteForm } from "@/components/organizations/invite-form";
 import { MemberRoleForm } from "@/components/organizations/member-role-form";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmActionButton } from "@/components/ui/confirm-action-button";
-import { assignableRoles, can, canManageMember, ROLE_LABELS } from "@/lib/core/permissions";
+import { assignableRoles, can, canManageMember } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
 import { removeMemberAction, revokeInvitationAction } from "@/lib/data/organizations/actions";
 import { organizationRepository } from "@/lib/data/repositories/organization-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
-import { formatDate } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export default async function OrganizationPage() {
   const context = await getCurrentUserContext();
@@ -25,12 +26,15 @@ export default async function OrganizationPage() {
     manages ? await organizationRepository.pendingInvitations(tx, context.organizationId) : [],
   ] as const);
   const actor = { userId: context.userId, role: context.role };
+  const { d, f } = await getI18n();
+  const t = d.organizations;
+  const roles = d.common.roles;
 
   return (
     <PageContainer>
       <PageHeader
-        title="Organización"
-        description={`${context.organizationName} · ${isBusiness ? "Empresa" : "Personal"} · tu rol: ${ROLE_LABELS[context.role]}`}
+        title={t.title}
+        description={interpolate(t.summary, { name: context.organizationName, type: isBusiness ? t.business : t.personal, role: roles[context.role] })}
         icon={<Building2 />}
       />
 
@@ -38,11 +42,11 @@ export default async function OrganizationPage() {
         <Card>
           <CardHeader>
             <div className="flex flex-col gap-0.5">
-              <CardTitle>Miembros</CardTitle>
-              <CardDescription>Todos ven los datos de la empresa; lo que cada uno puede cambiar depende de su rol.</CardDescription>
+              <CardTitle>{t.members}</CardTitle>
+              <CardDescription>{t.membersDescription}</CardDescription>
             </div>
           </CardHeader>
-          <ul className="flex flex-col gap-2" aria-label="Miembros">
+          <ul className="flex flex-col gap-2" aria-label={t.members}>
             {members.map((member) => (
               <li
                 key={member.userId}
@@ -52,8 +56,8 @@ export default async function OrganizationPage() {
                 <span className="flex flex-col">
                   <span className="font-semibold">{member.email}</span>
                   <span className="text-xs text-muted-foreground">
-                    {ROLE_LABELS[member.role]} · desde {formatDate(member.joinedAt)}
-                    {member.userId === context.userId ? " · tú" : ""}
+                    {interpolate(t.memberSince, { role: roles[member.role], date: f.date(member.joinedAt) })}
+                    {member.userId === context.userId ? t.you : ""}
                   </span>
                 </span>
                 {canManageMember(actor, member) ? (
@@ -63,10 +67,10 @@ export default async function OrganizationPage() {
                       action={removeMemberAction}
                       id={member.userId}
                       variant="ghost"
-                      confirm={`¿Quitar a ${member.email}?`}
-                      confirmLabel="Sí, quitar"
+                      confirm={interpolate(t.removeConfirm, { email: member.email })}
+                      confirmLabel={t.removeYes}
                     >
-                      <UserMinus aria-hidden /> Quitar
+                      <UserMinus aria-hidden /> {t.remove}
                     </ConfirmActionButton>
                   </span>
                 ) : null}
@@ -80,21 +84,21 @@ export default async function OrganizationPage() {
         <Card>
           <CardHeader>
             <div className="flex flex-col gap-0.5">
-              <CardTitle>Invitar</CardTitle>
-              <CardDescription>La persona recibe un enlace que vence en 7 días y solo funciona con ese email.</CardDescription>
+              <CardTitle>{t.invite}</CardTitle>
+              <CardDescription>{t.inviteDescription}</CardDescription>
             </div>
           </CardHeader>
           <InviteForm roles={assignableRoles(context.role)} />
           {invitations.length > 0 ? (
-            <ul className="flex flex-col gap-2" aria-label="Invitaciones pendientes">
+            <ul className="flex flex-col gap-2" aria-label={t.pending}>
               {invitations.map((invitation) => (
                 <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 neu-inset-sm">
                   <span className="flex items-center gap-2 text-sm">
                     <Mail aria-hidden className="size-4 text-muted-foreground" />
-                    {invitation.email} · {ROLE_LABELS[invitation.role]} · vence el {formatDate(invitation.expiresAt)}
+                    {interpolate(t.pendingItem, { email: invitation.email, role: roles[invitation.role], date: f.date(invitation.expiresAt) })}
                   </span>
                   <ConfirmActionButton action={revokeInvitationAction} id={invitation.id} variant="ghost">
-                    Revocar
+                    {t.revoke}
                   </ConfirmActionButton>
                 </li>
               ))}
@@ -106,10 +110,9 @@ export default async function OrganizationPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-0.5">
-            <CardTitle>Crear una empresa</CardTitle>
+            <CardTitle>{t.createTitle}</CardTitle>
             <CardDescription>
-              Una organización aparte para llevar el presupuesto de un negocio con tu equipo. Tus finanzas personales siguen separadas:
-              cambia entre ellas con el selector de arriba.
+              {t.createDescription}
             </CardDescription>
           </div>
         </CardHeader>

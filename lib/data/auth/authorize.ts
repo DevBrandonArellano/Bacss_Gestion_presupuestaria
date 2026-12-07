@@ -1,12 +1,15 @@
-import { can, PERMISSION_LABELS, ROLE_LABELS, type Permission } from "@/lib/core/permissions";
+import { can, type Permission } from "@/lib/core/permissions";
 import type { ActionState } from "@/lib/data/action-result";
 import { getCurrentUserContext, type UserContext } from "@/lib/data/auth/get-current-user-context";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/translate";
 
 export type Authorization = { ok: true; context: UserContext } | { ok: false; state: ActionState };
 
 /** Mensaje de rechazo, en lenguaje del usuario. */
-export function deniedMessage(context: UserContext, permission: Permission): string {
-  return `Tu rol en esta organización (${ROLE_LABELS[context.role]}) no permite ${PERMISSION_LABELS[permission]}.`;
+export async function deniedMessage(context: UserContext, permission: Permission): Promise<string> {
+  const { d } = await getI18n();
+  return interpolate(d.common.denied, { role: d.common.roles[context.role], permission: d.common.permissions[permission] });
 }
 
 /**
@@ -17,7 +20,7 @@ export function deniedMessage(context: UserContext, permission: Permission): str
  */
 export async function authorize(permission: Permission | null): Promise<Authorization> {
   const context = await getCurrentUserContext();
-  if (!context) return { ok: false, state: { error: "No autenticado." } };
-  if (permission && !can(context.role, permission)) return { ok: false, state: { error: deniedMessage(context, permission) } };
+  if (!context) return { ok: false, state: { error: (await getI18n()).d.common.notAuthenticated } };
+  if (permission && !can(context.role, permission)) return { ok: false, state: { error: await deniedMessage(context, permission) } };
   return { ok: true, context };
 }

@@ -1,17 +1,17 @@
 import type * as React from "react";
 import { BellRing, PieChart, ShieldCheck, Sparkles } from "lucide-react";
+import { LanguageSelect } from "@/components/i18n/language-select";
 import { IconBubble } from "@/components/ui/icon-bubble";
+import { getI18n } from "@/lib/i18n/server";
 
-const FEATURES = [
-  { icon: PieChart, title: "Presupuesto bajo control", text: "Asigna por categoría y mira en tiempo real cuánto llevas." },
-  { icon: BellRing, title: "Alertas a tiempo", text: "Te avisamos antes de que una categoría se exceda." },
-  { icon: ShieldCheck, title: "Tú decides", text: "Las recomendaciones nunca mueven dinero sin tu confirmación." },
-];
+const FEATURE_ICONS = [PieChart, BellRing, ShieldCheck];
 
 /** Marco de las páginas públicas (login / registro): tarjeta elevada + panel de beneficios. */
-export function AuthLayout({ title, children }: { title: string; children: React.ReactNode }) {
+export async function AuthLayout({ title, children }: { title: string; children: React.ReactNode }) {
+  const { d } = await getI18n();
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 sm:p-8">
+    <div className="relative flex min-h-screen items-center justify-center p-4 pt-20 sm:p-8 sm:pt-20 lg:pt-8">
+      <LanguageSelect className="absolute top-4 right-4 sm:top-6 sm:right-8" />
       <div className="grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2">
         <div className="hidden flex-col gap-8 lg:flex">
           <div className="flex items-center gap-4">
@@ -22,12 +22,14 @@ export function AuthLayout({ title, children }: { title: string; children: React
               <Sparkles className="size-6" />
             </span>
             <div>
-              <p className="text-2xl font-extrabold tracking-tight">Gestión Presupuestaria</p>
-              <p className="text-sm text-muted-foreground">Controla, anticipa y optimiza tus finanzas.</p>
+              <p className="text-2xl font-extrabold tracking-tight">{d.shell.meta.title}</p>
+              <p className="text-sm text-muted-foreground">{d.auth.tagline}</p>
             </div>
           </div>
           <ul className="flex flex-col gap-5">
-            {FEATURES.map(({ icon: Icon, title: featureTitle, text }) => (
+            {d.auth.features.map(({ title: featureTitle, text }, index) => {
+              const Icon = FEATURE_ICONS[index];
+              return (
               <li key={featureTitle} className="flex items-start gap-4">
                 <IconBubble>
                   <Icon />
@@ -37,7 +39,8 @@ export function AuthLayout({ title, children }: { title: string; children: React
                   <p className="text-sm text-muted-foreground">{text}</p>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </div>
 
@@ -50,7 +53,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
               <Sparkles className="size-6" />
             </span>
             <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
-            <p className="text-sm text-muted-foreground">Gestión Presupuestaria</p>
+            <p className="text-sm text-muted-foreground">{d.shell.meta.title}</p>
           </div>
           {children}
         </div>

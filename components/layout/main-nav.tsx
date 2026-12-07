@@ -19,25 +19,29 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
+import type { Dictionary } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils";
 
-const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/presupuestos", label: "Presupuestos", icon: PiggyBank },
-  { href: "/categorias", label: "Categorías", icon: Tags },
-  { href: "/gastos", label: "Gastos", icon: ArrowUpCircle },
-  { href: "/ingresos", label: "Ingresos", icon: ArrowDownCircle },
-  { href: "/cuentas", label: "Cuentas", icon: Wallet },
-  { href: "/recurrentes", label: "Recurrentes", icon: Repeat },
-  { href: "/importar", label: "Importar", icon: FileUp },
-  { href: "/escenarios", label: "Escenarios", icon: FlaskConical },
-  { href: "/reportes", label: "Reportes", icon: FileBarChart },
-  { href: "/organizacion", label: "Organización", icon: Building2 },
-  { href: "/metas", label: "Metas", icon: Target },
+type NavKey = Exclude<keyof Dictionary["shell"]["nav"], "label">;
+
+const LINKS: { href: string; key: NavKey; icon: LucideIcon }[] = [
+  { href: "/", key: "dashboard", icon: LayoutDashboard },
+  { href: "/presupuestos", key: "budgets", icon: PiggyBank },
+  { href: "/categorias", key: "categories", icon: Tags },
+  { href: "/gastos", key: "expenses", icon: ArrowUpCircle },
+  { href: "/ingresos", key: "incomes", icon: ArrowDownCircle },
+  { href: "/cuentas", key: "accounts", icon: Wallet },
+  { href: "/recurrentes", key: "recurring", icon: Repeat },
+  { href: "/importar", key: "import", icon: FileUp },
+  { href: "/escenarios", key: "scenarios", icon: FlaskConical },
+  { href: "/reportes", key: "reports", icon: FileBarChart },
+  { href: "/organizacion", key: "organization", icon: Building2 },
+  { href: "/metas", key: "goals", icon: Target },
 ];
 
 /** Solo para roles con permiso `audit:read` (la página lo vuelve a comprobar). */
-const AUDIT_LINK = { href: "/auditoria", label: "Auditoría", icon: ClipboardList };
+const AUDIT_LINK = { href: "/auditoria", key: "audit" as const, icon: ClipboardList };
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -50,6 +54,7 @@ function isActive(pathname: string, href: string): boolean {
  */
 export function MainNav({ canSeeAudit = false }: { canSeeAudit?: boolean }) {
   const pathname = usePathname();
+  const { d } = useI18n();
   const links = canSeeAudit ? [...LINKS, AUDIT_LINK] : LINKS;
   const navRef = useRef<HTMLElement>(null);
 
@@ -83,13 +88,14 @@ export function MainNav({ canSeeAudit = false }: { canSeeAudit?: boolean }) {
 
   return (
     <nav
-      aria-label="Navegación principal"
+      aria-label={d.shell.nav.label}
       ref={navRef}
       data-fade-start={fade.start || undefined}
       data-fade-end={fade.end || undefined}
       className="nav-fade flex gap-3 overflow-x-auto px-4 py-2 sm:px-8 [scrollbar-width:none] lg:-mx-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-1.5 lg:overflow-x-hidden lg:overflow-y-auto lg:px-3 lg:py-2 [&::-webkit-scrollbar]:hidden"
     >
-      {links.map(({ href, label, icon: Icon }) => {
+      {links.map(({ href, key, icon: Icon }) => {
+        const label = d.shell.nav[key];
         const active = isActive(pathname, href);
         return (
           <Link

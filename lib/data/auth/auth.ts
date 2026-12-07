@@ -6,6 +6,8 @@ import { authRateLimitAfter, authRateLimitBefore } from "@/lib/data/auth/auth-ra
 import { ensureUserProvisioned } from "@/lib/data/auth/ensure-user-provisioned";
 import { trustedIpHeader } from "@/lib/data/auth/rate-limit";
 import { sendVerificationEmail } from "@/lib/data/auth/send-verification-email";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
+import { getLocaleOr } from "@/lib/i18n/server";
 
 /**
  * Autenticación propia sobre nuestro Postgres (reemplaza a Supabase Auth).
@@ -46,7 +48,8 @@ export const auth = betterAuth({
     // Si alguien intenta entrar sin haber confirmado, se le reenvía el correo.
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: ({ user, url }) => sendVerificationEmail({ to: user.email, url }),
+    sendVerificationEmail: async ({ user, url }) =>
+      sendVerificationEmail({ to: user.email, url, locale: await getLocaleOr(DEFAULT_LOCALE) }),
   },
 
   databaseHooks: {
@@ -56,6 +59,9 @@ export const auth = betterAuth({
         // registro), nunca en el camino de lectura — ver ensure-user-provisioned.
         after: async (user) => {
           await ensureUserProvisioned(user.id);
+          // Idioma con el que se registró: los correos del cron se lo respetan desde el primer día.
+          const locale = await getLocaleOr(DEFAULT_LOCALE);
+          await prisma.user.update({ where: { id: user.id }, data: { locale } });
         },
       },
     },

@@ -19,7 +19,7 @@ export interface CreateCategoryInput extends Actor {
 /** Regla de negocio que la UI resuelve pidiendo confirmación explícita (`force`). */
 export class CategoryHasUsageError extends BusinessRuleError {
   constructor() {
-    super("La categoría tiene gastos u otros datos asociados.");
+    super("categoryInUse");
     this.name = "CategoryHasUsageError";
   }
 }
@@ -42,9 +42,9 @@ export const categoryRepository = {
     const parentCategoryId = input.parentCategoryId ?? null;
     if (parentCategoryId) {
       const parent = await tx.category.findFirst({ where: { id: parentCategoryId, organizationId: input.organizationId } });
-      if (!parent) throw new RecordNotFoundError("la categoría padre");
+      if (!parent) throw new RecordNotFoundError("parentCategory");
       if (parent.parentCategoryId) {
-        throw new BusinessRuleError("No se pueden crear subcategorías de una subcategoría (máximo 2 niveles).");
+        throw new BusinessRuleError("subcategoryDepth");
       }
     }
 
@@ -82,7 +82,7 @@ export const categoryRepository = {
    */
   async deactivate(tx: TransactionClient, input: Actor & { categoryId: string; force?: boolean }) {
     const category = await tx.category.findFirst({ where: { id: input.categoryId, organizationId: input.organizationId } });
-    if (!category) throw new RecordNotFoundError("la categoría");
+    if (!category) throw new RecordNotFoundError("category");
     if (!input.force) {
       const usageCount = await tx.expense.count({
         where: { organizationId: input.organizationId, OR: [{ categoryId: category.id }, { subcategoryId: category.id }] },
