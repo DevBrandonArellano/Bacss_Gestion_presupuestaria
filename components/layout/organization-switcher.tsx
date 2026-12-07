@@ -26,7 +26,7 @@ export function OrganizationSwitcher({ organizations, activeId }: { organization
   }
 
   return (
-    <form ref={formRef} action={switchOrganizationAction} className="flex items-center">
+    <form ref={formRef} action={switchOrganizationAction} className="flex min-w-0 items-center">
       <label htmlFor="organizationId" className="sr-only">
         Organización activa
       </label>
@@ -35,7 +35,7 @@ export function OrganizationSwitcher({ organizations, activeId }: { organization
         name="organizationId"
         defaultValue={activeId}
         onChange={() => formRef.current?.requestSubmit()}
-        className="h-10 max-w-56 rounded-full"
+        className="h-10 w-full rounded-full sm:w-auto sm:max-w-56"
         data-testid="organization-switcher"
       >
         {organizations.map((o) => (

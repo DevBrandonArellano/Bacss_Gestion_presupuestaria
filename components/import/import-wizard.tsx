@@ -215,7 +215,7 @@ export function ImportWizard({ accounts, categories }: ImportWizardProps) {
               </div>
             ) : null}
           </div>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[640px] border-separate border-spacing-y-1.5 text-sm">
               <caption className="sr-only">Filas del archivo</caption>
               <thead>

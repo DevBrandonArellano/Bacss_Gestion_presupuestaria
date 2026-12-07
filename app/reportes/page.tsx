@@ -141,7 +141,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
             <CardHeader>
               <CardTitle>Evolución mensual</CardTitle>
             </CardHeader>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[480px] text-sm">
                 <caption className="sr-only">Evolución mensual</caption>
                 <thead>
@@ -177,7 +177,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reportes
                 ) : null}
               </div>
             </CardHeader>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <caption className="sr-only">Movimientos del período</caption>
                 <thead>

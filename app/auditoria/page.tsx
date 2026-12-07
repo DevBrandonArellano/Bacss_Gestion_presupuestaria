@@ -113,7 +113,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/auditoria"
                 </p>
               </div>
               {entry.changes.length > 0 ? (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full min-w-[420px] text-xs">
                     <caption className="sr-only">Cambios</caption>
                     <thead>

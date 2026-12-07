@@ -73,7 +73,7 @@ export default async function CategoriesPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
+      <section id="ingresos" className="scroll-mt-24 flex flex-col gap-5 rounded-3xl p-5 neu-raised sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <IconBubble size="sm" color="var(--color-status-good)">

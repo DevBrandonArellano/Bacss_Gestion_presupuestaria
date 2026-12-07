@@ -243,3 +243,23 @@
     border: 1px solid #ddd;
   }
 }
+
+/* Menú con scroll propio: difumina el borde detrás del cual hay más enlaces
+   (MainNav marca data-fade-start / data-fade-end). Horizontal en móvil, vertical en escritorio. */
+.nav-fade {
+  --fade-start: black;
+  --fade-end: black;
+  --fade-dir: to right;
+  mask-image: linear-gradient(var(--fade-dir), var(--fade-start) 0, black 28px, black calc(100% - 28px), var(--fade-end) 100%);
+}
+.nav-fade[data-fade-start] {
+  --fade-start: transparent;
+}
+.nav-fade[data-fade-end] {
+  --fade-end: transparent;
+}
+@media (width >= 64rem) {
+  .nav-fade {
+    --fade-dir: to bottom;
+  }
+}

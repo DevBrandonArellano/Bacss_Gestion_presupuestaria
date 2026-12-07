@@ -33,7 +33,7 @@ export function ScenarioTable({ result, caption }: { result: ScenarioResult; cap
           </div>
         ))}
       </dl>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] border-separate border-spacing-y-1.5 text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>

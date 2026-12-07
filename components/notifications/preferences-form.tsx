@@ -22,7 +22,7 @@ export function PreferencesForm({ matrix }: { matrix: PreferenceMatrixRow[] }) {
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
-      <div className="overflow-x-auto rounded-2xl p-1">
+      <div className="relative overflow-x-auto rounded-2xl p-1">
         <table className="w-full min-w-[480px] border-separate border-spacing-y-2 text-sm">
           <caption className="sr-only">Qué alertas recibir y por qué canal</caption>
           <thead>

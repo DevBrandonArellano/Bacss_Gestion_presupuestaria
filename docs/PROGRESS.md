@@ -56,10 +56,9 @@ Reglas de F1 que conviene recordar:
 - Los datos que viajan a Client Components deben ser planos (sin `Decimal`):
   usar `accountRepository.listOptions` para selectores.
 - Dentro de `withOrgContext` no usar `Promise.all`: la transacción tiene una sola
-  conexión y pg@9 lo prohibirá. **Pendiente externo**: Prisma 7.9 todavía resuelve
-  los `include` en paralelo dentro de la transacción y dispara esa deprecación de
-  `pg`; no es código nuestro. Revisar al actualizar Prisma (o evaluar
-  `relationJoins`).
+  conexión y pg@9 lo prohibirá. Los `include` de Prisma 7.9 también consultaban en
+  paralelo; se resolvió con `previewFeatures = ["relationJoins"]` (una sola consulta
+  con JOIN). El bucle E2E ahora falla ante cualquier `DeprecationWarning`.
 - Las Server Actions muestran solo mensajes de dominio (`lib/data/errors.ts`); cualquier
   otro error se registra en el servidor y se responde con un mensaje genérico
   (`lib/data/action-result.ts`).

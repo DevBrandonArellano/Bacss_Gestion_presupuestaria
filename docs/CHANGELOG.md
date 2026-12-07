@@ -18,6 +18,18 @@
   de escritura o sin presupuesto) y en `/escenarios/[id]` (ajustes guardados).
 - Selector Claro/Oscuro/Sistema (`theme-toggle.tsx`) sin desajuste de hidratación.
 - Evidencia: 10 tests del motor, 2 de BD, E2E `forecast.spec.ts` y `theme.spec.ts`.
+- Prisma `relationJoins`: los `include` ya no disparan la deprecación de `pg`
+  ("client.query() when the client is already executing a query"); el chequeo del
+  log del servidor E2E quedó sin excepciones.
+- Menú lateral con scroll propio (estaba `overflow-visible` dentro de un aside
+  `sticky h-screen`: los últimos enlaces quedaban cortados) y la sección activa se
+  desplaza a la vista; E2E `navigation.spec.ts` a 1366×640. Difuminado en los
+  bordes con contenido (`.nav-fade` + `data-fade-start/end`) en lugar de la barra.
+- Barrido en tamaños Apple (iPhone SE/16/16 Pro Max, iPad mini, iPad Pro 11
+  vertical/horizontal, MacBook Air): los `sr-only` absolutos dentro de tablas con
+  `overflow-x-auto` sin posicionar ensanchaban el documento (se arrastraba 238 px en
+  `/escenarios`); los contenedores de tabla ahora son `relative`.
+- `SetupNeeded`: Ingresos/Gastos dicen qué falta (cuenta o categoría) con enlace.
 
 ### Rediseño neumórfico y plan por fases (rama `feat/ui-neumorfismo`)
 - Rediseño "soft UI" de todas las páginas sobre primitivos nuevos (`Card`,

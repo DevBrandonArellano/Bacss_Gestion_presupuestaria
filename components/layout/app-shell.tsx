@@ -46,41 +46,41 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      <aside className="z-10 flex flex-col gap-4 pt-4 print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-8 lg:px-5 lg:py-7">
-        <div className="flex items-center justify-between px-4 lg:px-1">
+      <aside className="z-10 flex flex-col gap-4 pt-4 print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-6 lg:px-5 lg:py-7">
+        <div className="flex items-center justify-between px-4 sm:px-8 lg:px-0">
           <Brand />
           <div className="lg:hidden">
             <ThemeToggle />
           </div>
         </div>
         <MainNav canSeeAudit={canSeeAudit} />
-        <p className="mt-auto hidden rounded-2xl p-4 text-xs leading-relaxed text-muted-foreground neu-inset-sm lg:block">
+        <p className="hidden shrink-0 rounded-2xl p-4 text-xs leading-relaxed text-muted-foreground neu-inset-sm lg:block">
           Las recomendaciones nunca mueven dinero sin tu confirmación.
         </p>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-3 px-4 pt-2 sm:px-8 lg:pt-7 print:hidden">
-          <div className="mr-auto">
+          <div className="mr-auto min-w-0 flex-1 sm:flex-none">
             <OrganizationSwitcher organizations={organizations} activeId={activeOrganizationId} />
           </div>
           <NotificationBell unreadCount={unreadCount} />
-          <div className="flex min-w-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 neu-raised-sm">
+          <div title={email} className="flex min-w-0 items-center gap-3 rounded-full p-1.5 neu-raised-sm sm:pr-4">
             <span
               aria-hidden
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-primary neu-inset-sm"
             >
               {initials(email)}
             </span>
-            <span className="truncate text-sm font-medium">{email}</span>
+            <span className="sr-only truncate text-sm font-medium sm:not-sr-only">{email}</span>
           </div>
           <div className="hidden lg:block">
             <ThemeToggle />
           </div>
           <form action={signOut}>
-            <Button type="submit" variant="outline" size="lg" className="rounded-full px-3 sm:px-5">
+            <Button type="submit" variant="outline" size="lg" className="shrink-0 rounded-full px-3 whitespace-nowrap xl:px-5">
               <LogOut aria-hidden />
-              <span className="sr-only sm:not-sr-only">Cerrar sesión</span>
+              <span className="sr-only xl:not-sr-only">Cerrar sesión</span>
             </Button>
           </form>
         </header>

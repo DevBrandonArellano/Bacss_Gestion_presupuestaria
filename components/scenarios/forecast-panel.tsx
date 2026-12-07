@@ -84,7 +84,7 @@ export function ForecastPanel({
         <div
           role="group"
           aria-label="Horizonte"
-          className="inline-flex shrink-0 items-center gap-1 rounded-full p-1 neu-inset-sm"
+          className="grid w-full grid-cols-4 gap-1 rounded-full p-1 neu-inset-sm sm:inline-flex sm:w-auto sm:shrink-0 sm:items-center"
         >
           {FORECAST_HORIZONS.map((h) => (
             <button
@@ -93,13 +93,14 @@ export function ForecastPanel({
               aria-pressed={h === horizon}
               onClick={() => setHorizon(h)}
               className={cn(
-                "h-8 rounded-full px-3 text-xs font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                "h-8 whitespace-nowrap rounded-full px-2 text-xs font-semibold transition-all sm:px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                 h === horizon
                   ? "bg-background text-primary neu-raised-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {h} meses
+              {h}
+              <span className="max-[400px]:sr-only"> meses</span>
             </button>
           ))}
         </div>
@@ -174,7 +175,7 @@ export function ForecastPanel({
         />
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <caption className="sr-only">Proyección mes a mes</caption>
           <thead>

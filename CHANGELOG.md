@@ -34,6 +34,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de contenido) y la app no puede mostrarse dentro de otro sitio.
 
 ### Fixed
+- El menú lateral mostraba solo hasta «Escenarios» en pantallas bajas: ahora
+  tiene su propio scroll y la sección abierta siempre queda a la vista. Sin
+  barra gris: un difuminado indica que hay más enlaces, y la marca, el menú y
+  la nota inferior quedan alineados.
+- En iPhone, la página de Escenarios ya no se puede arrastrar hacia los lados;
+  el selector de 3/6/9/12 meses ocupa una fila completa; el encabezado muestra
+  tu avatar en vez del correo cortado y deja más espacio a la organización.
+- En iPad horizontal, «Cerrar sesión» ya no se parte en dos líneas.
+- En Ingresos y Gastos, si falta una cuenta o una categoría para registrar
+  movimientos, el aviso dice exactamente qué falta y lleva a crearlo.
 - Volver a importar un extracto con descripciones muy largas ya no duplica
   esos movimientos.
 

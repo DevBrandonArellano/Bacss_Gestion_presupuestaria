@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { EditableItem } from "@/components/ui/editable-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/ui/transaction-row";
+import { SetupNeeded } from "@/components/ui/setup-needed";
 import { ReadOnlyNotice } from "@/components/ui/read-only-notice";
 import { can } from "@/lib/core/permissions";
 import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
@@ -40,9 +41,14 @@ export default async function ExpensesPage() {
       {!canWrite ? (
         <ReadOnlyNotice role={context.role} permission="movements:write" />
       ) : accounts.length === 0 || expenseCategories.length === 0 ? (
-        <EmptyState icon={<Receipt />}>
-          Primero crea al menos una cuenta y una categoría de gasto para poder registrar gastos.
-        </EmptyState>
+        <SetupNeeded
+          icon={<Receipt />}
+          action="registrar gastos"
+          missing={[
+            ...(accounts.length === 0 ? [{ label: "Crear una cuenta", href: "/cuentas" }] : []),
+            ...(expenseCategories.length === 0 ? [{ label: "Crear una categoría de gasto", href: "/categorias" }] : []),
+          ]}
+        />
       ) : (
         <ExpenseForm categories={expenseCategories} accounts={accounts} />
       )}

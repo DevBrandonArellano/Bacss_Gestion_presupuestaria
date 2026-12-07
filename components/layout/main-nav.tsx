@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -50,11 +51,43 @@ function isActive(pathname: string, href: string): boolean {
 export function MainNav({ canSeeAudit = false }: { canSeeAudit?: boolean }) {
   const pathname = usePathname();
   const links = canSeeAudit ? [...LINKS, AUDIT_LINK] : LINKS;
+  const navRef = useRef<HTMLElement>(null);
+
+  // Bordes con más enlaces fuera de la vista: se difuminan en vez de mostrar una barra de scroll.
+  const [fade, setFade] = useState({ start: false, end: false });
+
+  // La lista tiene scroll propio: la sección activa siempre queda a la vista.
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const update = () => {
+      const vertical = nav.scrollHeight > nav.clientHeight + 1;
+      const [pos, size, view] = vertical
+        ? [nav.scrollTop, nav.scrollHeight, nav.clientHeight]
+        : [nav.scrollLeft, nav.scrollWidth, nav.clientWidth];
+      setFade({ start: pos > 1, end: pos + view < size - 1 });
+    };
+    update();
+    nav.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    return () => {
+      nav.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
 
   return (
     <nav
       aria-label="Navegación principal"
-      className="flex gap-3 overflow-x-auto px-4 py-2 [scrollbar-width:none] lg:flex-col lg:gap-2.5 lg:overflow-visible lg:px-0 lg:py-0 [&::-webkit-scrollbar]:hidden"
+      ref={navRef}
+      data-fade-start={fade.start || undefined}
+      data-fade-end={fade.end || undefined}
+      className="nav-fade flex gap-3 overflow-x-auto px-4 py-2 sm:px-8 [scrollbar-width:none] lg:-mx-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-1.5 lg:overflow-x-hidden lg:overflow-y-auto lg:px-3 lg:py-2 [&::-webkit-scrollbar]:hidden"
     >
       {links.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
@@ -64,7 +97,7 @@ export function MainNav({ canSeeAudit = false }: { canSeeAudit?: boolean }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex shrink-0 items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              "group flex shrink-0 items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm lg:py-2 font-semibold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
               active
                 ? "text-primary neu-inset-sm"
                 : "text-muted-foreground hover:text-foreground hover:neu-raised-sm",
