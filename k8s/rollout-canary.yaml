@@ -16,9 +16,9 @@ spec:
         - setWeight: 20
         - pause: {}
         - setWeight: 40
-        - pause: { duration: 2m }
+        - pause: { duration: 20s }
         - setWeight: 60
-        - pause: { duration: 2m }
+        - pause: { duration: 20s }
         - setWeight: 80
         - pause: {}
   template:
