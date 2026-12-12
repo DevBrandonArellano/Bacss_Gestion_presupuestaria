@@ -9,4 +9,4 @@ resources:
   - rollout-bluegreen.yaml
 images:
   - name: gestion-presupuestaria
-    newTag: "v3"
+    newTag: "v4"
