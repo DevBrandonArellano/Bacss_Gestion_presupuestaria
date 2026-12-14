@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,32 +11,35 @@ interface CredentialsFormProps {
   action: (prevState: AuthActionState, formData: FormData) => Promise<AuthActionState>;
   submitLabel: string;
   pendingLabel: string;
+  /** Ruta interna a la que volver tras entrar (se valida en el servidor). */
+  next?: string;
 }
 
-export function CredentialsForm({ action, submitLabel, pendingLabel }: CredentialsFormProps) {
+export function CredentialsForm({ action, submitLabel, pendingLabel, next }: CredentialsFormProps) {
   const [state, formAction, isPending] = useActionState<AuthActionState, FormData>(action, {});
+  const { d } = useI18n();
 
   if (state.pending) {
     return (
-      <p className="w-full max-w-sm rounded-lg border border-border p-4 text-sm text-muted-foreground">
-        Te enviamos un correo para confirmar tu cuenta. Revisa tu bandeja de entrada (y spam) y
-        sigue el enlace para poder iniciar sesión.
+      <p className="w-full rounded-2xl p-4 text-sm leading-relaxed text-muted-foreground neu-inset-sm">
+        {d.auth.checkEmail}
       </p>
     );
   }
 
   return (
-    <form action={formAction} className="flex w-full max-w-sm flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">Email</Label>
+    <form action={formAction} className="flex w-full flex-col gap-5">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="email">{d.auth.email}</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">Contraseña</Label>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="password">{d.auth.password}</Label>
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
-      <Button type="submit" disabled={isPending}>
+      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
         {isPending ? pendingLabel : submitLabel}
       </Button>
     </form>

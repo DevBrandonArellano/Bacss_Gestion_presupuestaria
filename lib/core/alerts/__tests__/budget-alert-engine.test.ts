@@ -42,6 +42,17 @@ describe("evaluateCategoryAlerts", () => {
     expect(thresholdAlert?.message).toContain("12 días");
   });
 
+  it("el porcentaje del mensaje no cruza el umbral si el estado no lo cruzó", () => {
+    // 90 / 105.89 = 84.99% → ATTENTION. Con Math.round el mensaje decía "85%".
+    const status = computeCategoryStatus({ budgeted: toCents(105.89), spent: toCents(90) });
+    expect(status.status).toBe("ATTENTION");
+
+    const thresholdAlert = evaluateCategoryAlerts(context({ status })).find((a) => a.type === "THRESHOLD");
+
+    expect(thresholdAlert?.message).toContain("84%");
+    expect(thresholdAlert?.message).not.toContain("85%");
+  });
+
   it("categoría excedida genera severidad CRITICAL", () => {
     const status = computeCategoryStatus({ budgeted: toCents(500), spent: toCents(550) });
     const alerts = evaluateCategoryAlerts(context({ status, projectedClosingSpend: toCents(600) }));

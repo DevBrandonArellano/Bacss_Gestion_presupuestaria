@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: gestion-presupuestaria
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: gestion-secrets, key: POSTGRES_PASSWORD }
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: gestion-secrets, key: APP_DB_PASSWORD }
+            - name: SEED_DEMO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: gestion-secrets, key: SEED_DEMO_PASSWORD }
+            - name: DIRECT_URL
+              value: "postgresql://postgres:$(POSTGRES_PASSWORD)@localhost:5432/gestion"
+            - name: DATABASE_URL
+              value: "postgresql://app_user:$(APP_DB_PASSWORD)@localhost:5432/gestion"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              node ci/tcp-forward.mjs 5432 postgres 5432 &
+              node ci/wait-for-tcp.mjs postgres 5432 120
+              node node_modules/tsx/dist/cli.mjs scripts/db/bootstrap.ts --env /dev/null
+              node node_modules/tsx/dist/cli.mjs prisma/seed.ts

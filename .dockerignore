@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.github
+.env*
+!.env.example
+coverage
+e2e
+perf
+evals
+docs
+k8s
+*.tsbuildinfo
+.vercel
+.claude

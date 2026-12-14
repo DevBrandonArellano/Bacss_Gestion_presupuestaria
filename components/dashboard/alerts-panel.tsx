@@ -1,46 +1,53 @@
+import { AlertTriangle, BellRing, CheckCircle2, Info, OctagonAlert } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconBubble } from "@/components/ui/icon-bubble";
 import type { CategoryAlert } from "@/lib/data/repositories/insights-repository";
+import { alertText } from "@/lib/i18n/insights";
+import { getI18n } from "@/lib/i18n/server";
 
-const SEVERITY_STYLE: Record<CategoryAlert["severity"], { label: string; colorVar: string }> = {
-  INFO: { label: "Info", colorVar: "var(--color-status-warning)" },
-  WARNING: { label: "Advertencia", colorVar: "var(--color-status-serious)" },
-  CRITICAL: { label: "Crítica", colorVar: "var(--color-status-critical)" },
+const SEVERITY_STYLE: Record<CategoryAlert["severity"], { colorVar: string; icon: typeof Info }> = {
+  INFO: { colorVar: "var(--color-status-warning)", icon: Info },
+  WARNING: { colorVar: "var(--color-status-serious)", icon: AlertTriangle },
+  CRITICAL: { colorVar: "var(--color-status-critical)", icon: OctagonAlert },
 };
 
-const TYPE_LABEL: Record<CategoryAlert["type"], string> = {
-  THRESHOLD: "Umbral",
-  PROJECTION: "Proyección",
-  VELOCITY: "Ritmo de gasto",
-  IDLE: "Bajo uso",
-};
-
-export function AlertsPanel({ alerts }: { alerts: CategoryAlert[] }) {
+export async function AlertsPanel({ alerts }: { alerts: CategoryAlert[] }) {
+  const i18n = await getI18n();
+  const { d } = i18n;
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-medium">Alertas</h2>
+    <section className="flex flex-col gap-4 rounded-3xl p-5 neu-raised sm:p-6">
+      <div className="flex items-center gap-3">
+        <IconBubble size="sm">
+          <BellRing />
+        </IconBubble>
+        <h2 className="text-base font-bold tracking-tight">{d.insights.dashboard.alertsTitle}</h2>
+        {alerts.length > 0 ? (
+          <span className="ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums neu-inset-sm">
+            {alerts.length}
+          </span>
+        ) : null}
+      </div>
 
       {alerts.length === 0 ? (
-        <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">
-          Todo en orden — no hay alertas activas en tu presupuesto.
-        </p>
+        <EmptyState icon={<CheckCircle2 />}>{d.insights.dashboard.alertsEmpty}</EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-3">
           {alerts.map((alert, index) => {
             const severity = SEVERITY_STYLE[alert.severity];
+            const Icon = severity.icon;
             return (
               <li
                 key={`${alert.categoryId}-${alert.type}-${index}`}
-                className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm"
+                className="flex items-start gap-3 rounded-2xl p-3.5 text-sm neu-inset-sm"
               >
-                <span
-                  className="mt-1 size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: severity.colorVar }}
-                  aria-hidden
-                />
+                <IconBubble size="sm" color={severity.colorVar} className="neu-raised-xs">
+                  <Icon />
+                </IconBubble>
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {severity.label} · {TYPE_LABEL[alert.type]}
+                  <span className="text-xs font-bold" style={{ color: severity.colorVar }}>
+                    {d.insights.severity[alert.severity]} · {d.insights.alertTypes[alert.type]}
                   </span>
-                  <p>{alert.message}</p>
+                  <p className="leading-relaxed">{alertText(i18n, alert)}</p>
                 </div>
               </li>
             );

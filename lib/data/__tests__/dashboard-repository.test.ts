@@ -8,7 +8,7 @@ const runDbTests = process.env.RUN_DB_TESTS === "true";
 
 describe.runIf(runDbTests)("getDashboardSummary", () => {
   it("agrupa el gasto de una subcategoría bajo la categoría padre en una sola agregación", async () => {
-    const user = await prisma.user.create({ data: { email: `dash-${Date.now()}@test.local` } });
+    const user = await prisma.user.create({ data: { email: `dash-${Date.now()}@test.local`, name: "Test" } });
     const org = await prisma.organization.create({
       data: { name: "Org Dashboard", memberships: { create: { userId: user.id, role: "OWNER" } } },
     });

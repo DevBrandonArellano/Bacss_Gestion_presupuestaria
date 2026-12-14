@@ -3,10 +3,12 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { deactivateCategoryAction } from "@/lib/data/categories/actions";
+import { useI18n } from "@/components/i18n/i18n-provider";
 
 export function DeactivateCategoryButton({ categoryId }: { categoryId: string }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const { d } = useI18n();
 
   function handleClick(force: boolean) {
     startTransition(async () => {
@@ -22,9 +24,7 @@ export function DeactivateCategoryButton({ categoryId }: { categoryId: string })
   function onClick() {
     if (error) {
       // Ya se le avisó que tiene gastos asociados; esta segunda pulsación confirma.
-      const confirmed = window.confirm(
-        "Esta categoría tiene gastos asociados. ¿Desactivarla de todas formas? Los gastos existentes no se eliminan.",
-      );
+      const confirmed = window.confirm(d.catalog.categories.deactivateConfirm);
       if (confirmed) handleClick(true);
       return;
     }
@@ -34,7 +34,7 @@ export function DeactivateCategoryButton({ categoryId }: { categoryId: string })
   return (
     <div className="flex flex-col items-end gap-1">
       <Button type="button" size="xs" variant="ghost" onClick={onClick} disabled={isPending}>
-        {isPending ? "..." : "Desactivar"}
+        {isPending ? "..." : d.catalog.categories.deactivate}
       </Button>
       {error ? <span className="text-xs text-destructive">{error}</span> : null}
     </div>

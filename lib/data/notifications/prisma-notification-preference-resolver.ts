@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import type { NotificationPreferenceResolver } from "@/lib/core/notifications/notification-preferences";
+import { defaultEnabled } from "@/lib/core/notifications/preference-matrix";
 import type { NotificationChannel } from "@/lib/core/notifications/types";
 
 /** Solo el método que este resolver usa — `Pick<PrismaClient, ...>` exige el resto del delegate intacto. */
@@ -24,10 +25,9 @@ export class PrismaNotificationPreferenceResolver implements NotificationPrefere
       where: { userId_channel_alertType: { userId, channel, alertType } },
     });
 
-    // Sin fila explícita, el canal queda deshabilitado: mandar un email o
-    // WhatsApp real a alguien que nunca lo pidió no es una decisión segura
-    // por defecto (a diferencia de `enabled @default(true)` del schema, que
-    // solo aplica al crear una fila desde una futura UI de preferencias).
-    return preference?.enabled ?? false;
+    // Sin fila explícita: los canales externos quedan deshabilitados (opt-in;
+    // nunca se manda un correo a quien no lo pidió) e in-app habilitado. La
+    // regla vive en `defaultEnabled` y la comparte la pantalla de ajustes.
+    return preference?.enabled ?? defaultEnabled(channel);
   }
 }

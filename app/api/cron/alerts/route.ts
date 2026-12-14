@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isAuthorizedCronRequest } from "@/lib/data/cron/authorize";
 import { prisma } from "@/lib/data/prisma";
 import { syncBudgetAlerts } from "@/lib/data/repositories/alerts-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
@@ -13,18 +14,16 @@ import { createNotificationService } from "@/lib/data/notifications/create-notif
  * `withOrgContext` cierre su transacción — `syncBudgetAlerts` solo devuelve
  * a quién notificar, nunca llama a Resend desde dentro de la transacción
  * (mantenerla abierta esperando una llamada de red es el anti-patrón que se
- * evita aquí). Sin `RESEND_API_KEY` configurada, `notificationService` no
- * tiene providers y `send()` simplemente no hace nada (no rompe el cron).
+ * evita aquí). Sin `RESEND_API_KEY`, el correo se escribe en el log en
+ * desarrollo/test y se omite en producción (ver `createNotificationService`);
+ * en ningún caso rompe el cron.
  *
  * Vercel firma cada invocación con `Authorization: Bearer $CRON_SECRET`; sin
  * la variable configurada, la ruta rechaza toda solicitud (fail closed) en
  * vez de quedar abierta.
  */
 export async function GET(request: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = request.headers.get("authorization");
-
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isAuthorizedCronRequest(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
 

@@ -1,4 +1,6 @@
 import { fromCents, toCents, type Cents } from "@/lib/core/money";
+import { recordAudit } from "@/lib/data/audit";
+import { BusinessRuleError, OwnershipError } from "@/lib/data/errors";
 import type { TransactionClient } from "@/lib/data/with-org-context";
 
 export interface ApplyReallocationInput {
@@ -11,25 +13,23 @@ export interface ApplyReallocationInput {
   reason: string;
 }
 
-export class ReallocationNotFoundError extends Error {
+export class ReallocationNotFoundError extends OwnershipError {
   constructor() {
-    super("Una de las asignaciones no existe o no pertenece a tu organización.");
+    super("reallocationMissing");
     this.name = "ReallocationNotFoundError";
   }
 }
 
-export class ReallocationCrossBudgetError extends Error {
+export class ReallocationCrossBudgetError extends BusinessRuleError {
   constructor() {
-    super("Solo se puede redistribuir entre categorías del mismo presupuesto.");
+    super("reallocationSameBudget");
     this.name = "ReallocationCrossBudgetError";
   }
 }
 
-export class ReallocationExceedsAvailableError extends Error {
+export class ReallocationExceedsAvailableError extends BusinessRuleError {
   constructor(public readonly availableCents: Cents) {
-    super(
-      `La categoría donante solo tiene $${fromCents(availableCents).toFixed(2)} disponibles (asignado − gastado) — no se puede redistribuir más que eso.`,
-    );
+    super("reallocationExceeds", { amount: { cents: availableCents } });
     this.name = "ReallocationExceedsAvailableError";
   }
 }
@@ -42,15 +42,14 @@ export class ReallocationExceedsAvailableError extends Error {
  */
 export const reallocationRepository = {
   async apply(tx: TransactionClient, input: ApplyReallocationInput) {
-    const [from, to] = await Promise.all([
-      tx.budget2CategoryAllocation.findFirst({
-        where: { id: input.fromAllocationId, budget: { organizationId: input.organizationId } },
-        include: { budget: { select: { startDate: true, endDate: true } } },
-      }),
-      tx.budget2CategoryAllocation.findFirst({
-        where: { id: input.toAllocationId, budget: { organizationId: input.organizationId } },
-      }),
-    ]);
+    // Secuencial: dentro de una transacción todo va por una sola conexión.
+    const from = await tx.budget2CategoryAllocation.findFirst({
+      where: { id: input.fromAllocationId, budget: { organizationId: input.organizationId } },
+      include: { budget: { select: { startDate: true, endDate: true } } },
+    });
+    const to = await tx.budget2CategoryAllocation.findFirst({
+      where: { id: input.toAllocationId, budget: { organizationId: input.organizationId } },
+    });
 
     if (!from || !to) throw new ReallocationNotFoundError();
     if (from.budgetId !== to.budgetId) throw new ReallocationCrossBudgetError();
@@ -79,16 +78,14 @@ export const reallocationRepository = {
 
     const toAmountCents = toCents(Number(to.amount));
 
-    const [updatedFrom, updatedTo] = await Promise.all([
-      tx.budget2CategoryAllocation.update({
-        where: { id: from.id },
-        data: { amount: fromCents(fromAmountCents - amountCents) },
-      }),
-      tx.budget2CategoryAllocation.update({
-        where: { id: to.id },
-        data: { amount: fromCents(toAmountCents + amountCents) },
-      }),
-    ]);
+    const updatedFrom = await tx.budget2CategoryAllocation.update({
+      where: { id: from.id },
+      data: { amount: fromCents(fromAmountCents - amountCents) },
+    });
+    const updatedTo = await tx.budget2CategoryAllocation.update({
+      where: { id: to.id },
+      data: { amount: fromCents(toAmountCents + amountCents) },
+    });
 
     const reallocation = await tx.budgetReallocation.create({
       data: {
@@ -101,16 +98,14 @@ export const reallocationRepository = {
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        organizationId: input.organizationId,
-        actorUserId: input.requestedById,
-        action: "BUDGET_REALLOCATION_APPLIED",
-        entityType: "BudgetReallocation",
-        entityId: reallocation.id,
-        before: { fromAmount: fromCents(fromAmountCents), toAmount: fromCents(toAmountCents) },
-        after: { fromAmount: fromCents(fromAmountCents - amountCents), toAmount: fromCents(toAmountCents + amountCents) },
-      },
+    await recordAudit(tx, {
+      organizationId: input.organizationId,
+      actorUserId: input.requestedById,
+      action: "BUDGET_REALLOCATION_APPLIED",
+      entityType: "BudgetReallocation",
+      entityId: reallocation.id,
+      before: { fromAmount: fromCents(fromAmountCents), toAmount: fromCents(toAmountCents) },
+      after: { fromAmount: fromCents(fromAmountCents - amountCents), toAmount: fromCents(toAmountCents + amountCents) },
     });
 
     return { reallocation, from: updatedFrom, to: updatedTo };

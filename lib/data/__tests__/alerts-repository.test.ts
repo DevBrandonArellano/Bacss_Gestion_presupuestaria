@@ -7,9 +7,9 @@ import { withOrgContext } from "@/lib/data/with-org-context";
 const runDbTests = process.env.RUN_DB_TESTS === "true";
 
 describe.runIf(runDbTests)("syncBudgetAlerts", () => {
-  // Este archivo corre contra Supabase real (mismo proyecto que dev/prod, ver
-  // README) — a diferencia del resto de `lib/data/__tests__/`, sí limpia lo
-  // que crea para no acumular organizaciones huérfanas.
+  // Corre contra el Postgres efímero de tests (docker-compose.test.yml), que se
+  // recrea en cada `npm run db:test:reset`. Aun así limpia lo que crea, para
+  // que cada caso arranque sin las alertas del anterior.
   const createdOrgIds: string[] = [];
   const createdUserIds: string[] = [];
 
@@ -36,7 +36,7 @@ describe.runIf(runDbTests)("syncBudgetAlerts", () => {
   });
 
   async function seedBudgetOverThreshold() {
-    const user = await prisma.user.create({ data: { email: `alerts-${Date.now()}@test.local` } });
+    const user = await prisma.user.create({ data: { email: `alerts-${Date.now()}@test.local`, name: "Test" } });
     const org = await prisma.organization.create({
       data: { name: "Org Alertas", memberships: { create: { userId: user.id, role: "OWNER" } } },
     });
@@ -94,9 +94,17 @@ describe.runIf(runDbTests)("syncBudgetAlerts", () => {
     // pasa a `NotificationService.send()` *después* de que esta transacción
     // cierre — un elemento por miembro de la organización, con la misma
     // forma que `NotificationPayload`.
-    expect(first.notifications).toEqual([
-      expect.objectContaining({ userId: user.id, type: "CRITICAL", alertType: "THRESHOLD" }),
-    ]);
+    //
+    // `arrayContaining` y no igualdad exacta: gastar el 100% del presupuesto
+    // también dispara PROJECTION/VELOCITY según el día del mes en que corra
+    // el test (al inicio del período el ritmo de gasto es "alto") — exigir
+    // solo THRESHOLD hacía el test dependiente de la fecha.
+    expect(first.notifications).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ userId: user.id, type: "CRITICAL", alertType: "THRESHOLD" }),
+      ]),
+    );
+    expect(first.notifications.every((n) => n.userId === user.id)).toBe(true);
 
     const alertsAfterFirst = await withOrgContext(org.id, (tx) =>
       tx.budgetAlert.findMany({ where: { organizationId: org.id, type: "THRESHOLD" } }),

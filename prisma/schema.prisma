@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -24,13 +25,22 @@ enum MembershipRole {
   VIEWER
 }
 
+// `User` es a la vez la entidad de negocio y el usuario de Better Auth
+// (lib/data/auth/auth.ts). Los campos `name`, `email`, `emailVerified`,
+// `image`, `createdAt` y `updatedAt` son los que Better Auth espera.
 model User {
-  id        String   @id @default(uuid()) // = auth.users.id de Supabase
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String   @id @default(uuid())
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  name          String
+  image         String?
+  /// Idioma elegido (es/en/fr/pt). Para correos y notificaciones que se generan sin una petición (cron).
+  locale        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
+  sessions                Session[]
+  authAccounts            AuthAccount[]
   memberships             Membership[]
   createdExpenses         Expense[]                @relation("ExpenseCreatedBy")
   createdIncomes          Income[]                 @relation("IncomeCreatedBy")
@@ -40,8 +50,69 @@ model User {
   notificationPreferences NotificationPreference[]
   notifications           Notification[]
   auditLogs               AuditLog[]
+  goalContributions       GoalContribution[]
+  recurringRulesCreated   RecurringRule[]          @relation("RecurringRuleCreatedBy")
+  invitationsSent         Invitation[]             @relation("InvitationInvitedBy")
 
   @@map("users")
+}
+
+// ============================================================
+// Autenticación (Better Auth) — sin RLS, igual que users/memberships:
+// se resuelven ANTES de conocer la organización (ver rls-policies.sql).
+// ============================================================
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// Credenciales de login (password hasheado, o tokens de un proveedor OAuth
+// futuro). NO confundir con `Account` (cuentas financieras).
+model AuthAccount {
+  id                    String    @id @default(uuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+// Tokens de un solo uso (confirmación de email, reset de contraseña).
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
 }
 
 model Organization {
@@ -52,23 +123,26 @@ model Organization {
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
-  memberships     Membership[]
-  accounts        Account[]
-  categories      Category[]
-  paymentMethods  PaymentMethod[]
-  budgets         Budget[]
-  expenses        Expense[]
-  incomes         Income[]
-  transfers       Transfer[]
-  recurringRules  RecurringRule[]
-  categoryRules   CategoryRule[]
-  reallocations   BudgetReallocation[]
-  financialGoals  FinancialGoal[]
-  scenarios       Scenario[]
-  alertRules      AlertRule[]
-  budgetAlerts    BudgetAlert[]
-  recommendations Recommendation[]
-  auditLogs       AuditLog[]
+  memberships          Membership[]
+  accounts             Account[]
+  categories           Category[]
+  paymentMethods       PaymentMethod[]
+  budgets              Budget[]
+  expenses             Expense[]
+  incomes              Income[]
+  transfers            Transfer[]
+  recurringRules       RecurringRule[]
+  recurringOccurrences RecurringOccurrence[]
+  categoryRules        CategoryRule[]
+  reallocations        BudgetReallocation[]
+  financialGoals       FinancialGoal[]
+  goalContributions    GoalContribution[]
+  scenarios            Scenario[]
+  alertRules           AlertRule[]
+  budgetAlerts         BudgetAlert[]
+  recommendations      Recommendation[]
+  auditLogs            AuditLog[]
+  invitations          Invitation[]
 
   @@map("organizations")
 }
@@ -86,6 +160,29 @@ model Membership {
   @@unique([organizationId, userId])
   @@index([userId])
   @@map("memberships")
+}
+
+/// Invitación a una organización BUSINESS. El enlace lleva `<organizationId>.<secreto>`:
+/// solo se guarda el SHA-256 del secreto, y el organizationId permite buscarla
+/// bajo RLS sin una consulta global. Se acepta una vez, antes de `expiresAt`,
+/// y solo con una sesión del mismo email.
+model Invitation {
+  id             String         @id @default(uuid())
+  organizationId String
+  email          String
+  role           MembershipRole
+  tokenHash      String         @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime       @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+  @@map("invitations")
 }
 
 // ============================================================
@@ -110,6 +207,7 @@ model Account {
   creditLimit    Decimal?    @db.Decimal(14, 2) // solo CREDIT_CARD
   statementDay   Int? // día de corte
   dueDay         Int? // día de pago
+  openingBalance Decimal     @default(0) @db.Decimal(14, 2) // saldo al abrir la cuenta; en tarjetas, negativo = deuda
   isArchived     Boolean     @default(false)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
@@ -287,13 +385,14 @@ model Expense {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category      Category       @relation("ExpenseCategory", fields: [categoryId], references: [id], onDelete: Restrict)
-  subcategory   Category?      @relation("ExpenseSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
-  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
-  recurringRule RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
-  createdBy     User           @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account             Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category            Category             @relation("ExpenseCategory", fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory         Category?            @relation("ExpenseSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
+  paymentMethod       PaymentMethod?       @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  recurringRule       RecurringRule?       @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  createdBy           User                 @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  recurringOccurrence RecurringOccurrence?
 
   @@index([organizationId, date])
   @@index([categoryId])
@@ -315,11 +414,12 @@ model Income {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  recurringRule RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
-  createdBy     User           @relation("IncomeCreatedBy", fields: [createdById], references: [id])
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account             Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category            Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recurringRule       RecurringRule?       @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  createdBy           User                 @relation("IncomeCreatedBy", fields: [createdById], references: [id])
+  recurringOccurrence RecurringOccurrence?
 
   @@index([organizationId, date])
   @@index([categoryId])
@@ -364,20 +464,55 @@ model RecurringRule {
   id             String             @id @default(uuid())
   organizationId String
   type           RecurringType
-  templateData   Json // monto, descripción, categoría, cuenta, etc.
+  templateData   Json // monto, descripción, categoría, cuenta, etc. (validado con Zod en lib/data/recurring)
   frequency      RecurringFrequency
+  /// Ancla del calendario: cada ocurrencia es startDate + n períodos (ver lib/core/recurring/schedule.ts).
+  startDate      DateTime
   nextRunDate    DateTime
+  /// Autor de la regla; los movimientos generados quedan a su nombre.
+  createdById    String
   autoConfirm    Boolean            @default(false)
   isActive       Boolean            @default(true)
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   expenses     Expense[]
   incomes      Income[]
+  createdBy    User                  @relation("RecurringRuleCreatedBy", fields: [createdById], references: [id])
+  occurrences  RecurringOccurrence[]
 
   @@index([organizationId, nextRunDate])
   @@map("recurring_rules")
+}
+
+enum RecurringOccurrenceStatus {
+  PENDING
+  CONFIRMED
+  SKIPPED
+}
+
+/// Una fecha generada por una regla. La unicidad (regla, fecha) hace idempotente
+/// al cron: correrlo dos veces el mismo día no duplica movimientos.
+model RecurringOccurrence {
+  id             String                    @id @default(uuid())
+  organizationId String
+  ruleId         String
+  dueDate        DateTime
+  status         RecurringOccurrenceStatus @default(PENDING)
+  expenseId      String?                   @unique
+  incomeId       String?                   @unique
+  resolvedAt     DateTime?
+  createdAt      DateTime                  @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rule         RecurringRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  expense      Expense?      @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  income       Income?       @relation(fields: [incomeId], references: [id], onDelete: SetNull)
+
+  @@unique([ruleId, dueDate])
+  @@index([organizationId, status])
+  @@map("recurring_occurrences")
 }
 
 model CategoryRule {
@@ -440,10 +575,35 @@ model FinancialGoal {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
 
   @@index([organizationId])
   @@map("financial_goals")
+}
+
+/// Historial de aportes (positivos) y retiros (negativos) de una meta.
+/// `FinancialGoal.currentAmount` es la suma de estos montos y se mantiene en
+/// la misma transacción que cada alta/baja.
+model GoalContribution {
+  id             String   @id @default(uuid())
+  organizationId String
+  goalId         String
+  amount         Decimal  @db.Decimal(14, 2)
+  date           DateTime
+  note           String?
+  /// Lo ya ahorrado al crear la meta: se muestra en el historial pero no cuenta como ritmo de ahorro.
+  isOpening      Boolean  @default(false)
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  goal         FinancialGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation(fields: [createdById], references: [id])
+
+  @@index([organizationId])
+  @@index([goalId, date])
+  @@map("goal_contributions")
 }
 
 model Scenario {
@@ -624,6 +784,8 @@ model Notification {
   type          NotificationType
   title         String
   body          String
+  /// Código y datos de la alerta para mostrarla en el idioma de quien la lee; title/body quedan como respaldo.
+  messageData   Json?
   status        NotificationStatus @default(UNREAD)
   createdAt     DateTime           @default(now())
 
@@ -652,6 +814,33 @@ model AuditLog {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actor        User         @relation(fields: [actorUserId], references: [id])
 
+  // /auditoria lista por organización, de lo más reciente a lo más antiguo.
+  @@index([organizationId, createdAt])
   @@index([organizationId, entityType, entityId])
   @@map("audit_logs")
+}
+
+// Almacén del limitador de Better Auth (`rateLimit.storage: "database"`) para
+// los endpoints /api/auth/*. Better Auth poda esta tabla según su propia
+// ventana, por eso los límites propios viven en AuthAttemptLimit.
+// Sin RLS: global, previa a conocer usuario u organización.
+model RateLimit {
+  id          String @id @default(uuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limits")
+}
+
+// Límites propios de autenticación (intentos fallidos por cuenta, intentos por
+// IP de confianza); los aplican los hooks de Better Auth en
+// lib/data/auth/auth-rate-limit.ts. Sin RLS, por la misma razón.
+model AuthAttemptLimit {
+  id          String @id @default(uuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("auth_attempt_limits")
 }

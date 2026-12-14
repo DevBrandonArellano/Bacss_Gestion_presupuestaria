@@ -15,6 +15,11 @@ export interface RecommendationReallocation {
 
 export interface Recommendation {
   type: RecommendationType;
+  /**
+   * Datos para armar los textos en cualquier idioma (`insights.recommendations.<type>`).
+   * Claves `...Cents`: montos en centavos. `avg` ausente = sin historial.
+   */
+  params: Record<string, string | number>;
   priority: RecommendationPriority;
   /** Hecho objetivo detectado (sección 73). */
   whatDetected: string;

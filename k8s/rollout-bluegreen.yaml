@@ -1,0 +1,73 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: web-bluegreen
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: web-bluegreen
+  strategy:
+    blueGreen:
+      activeService: web-active
+      previewService: web-preview
+      autoPromotionEnabled: false
+      scaleDownDelaySeconds: 60
+  template:
+    metadata:
+      labels:
+        app: web-bluegreen
+    spec:
+      containers:
+        - name: web
+          image: gestion-presupuestaria
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          env:
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: gestion-secrets, key: APP_DB_PASSWORD }
+            - name: DATABASE_URL
+              value: "postgresql://app_user:$(APP_DB_PASSWORD)@postgres:5432/gestion"
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef: { name: gestion-secrets, key: BETTER_AUTH_SECRET }
+            - name: BETTER_AUTH_URL
+              value: "http://localhost:3002"
+          readinessProbe:
+            httpGet: { path: /api/version, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 768Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-active
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  selector:
+    app: web-bluegreen
+  ports:
+    - port: 3000
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-preview
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  selector:
+    app: web-bluegreen
+  ports:
+    - port: 3000
+      targetPort: 3000

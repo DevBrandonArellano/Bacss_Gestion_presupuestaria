@@ -2,13 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getCurrentUserContext } from "@/lib/data/auth/get-current-user-context";
-import {
-  ReallocationCrossBudgetError,
-  ReallocationExceedsAvailableError,
-  ReallocationNotFoundError,
-  reallocationRepository,
-} from "@/lib/data/repositories/reallocation-repository";
+import { authorize } from "@/lib/data/auth/authorize";
+import { actionError, validationError } from "@/lib/data/action-result";
+import { reallocationRepository } from "@/lib/data/repositories/reallocation-repository";
 import { withOrgContext } from "@/lib/data/with-org-context";
 
 export interface ApplyReallocationState {
@@ -31,8 +27,9 @@ export async function applyReallocationAction(
   _prev: ApplyReallocationState,
   formData: FormData,
 ): Promise<ApplyReallocationState> {
-  const context = await getCurrentUserContext();
-  if (!context) return { error: "No autenticado." };
+  const access = await authorize("budgets:write");
+  if (!access.ok) return access.state;
+  const { context } = access;
 
   const parsed = applyReallocationSchema.safeParse({
     fromAllocationId: formData.get("fromAllocationId"),
@@ -41,7 +38,7 @@ export async function applyReallocationAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
+    return validationError(parsed.error.issues);
   }
 
   try {
@@ -56,14 +53,9 @@ export async function applyReallocationAction(
       }),
     );
   } catch (error) {
-    if (
-      error instanceof ReallocationNotFoundError ||
-      error instanceof ReallocationCrossBudgetError ||
-      error instanceof ReallocationExceedsAvailableError
-    ) {
-      return { error: error.message };
-    }
-    return { error: error instanceof Error ? error.message : "No se pudo aplicar la redistribución." };
+    // Los errores de redistribución son de dominio (se traducen); el resto se
+    // registra y se reemplaza por un aviso genérico, sin filtrar detalles internos.
+    return actionError(error, "No se pudo aplicar la redistribución.");
   }
 
   revalidatePath("/");

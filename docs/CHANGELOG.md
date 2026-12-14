@@ -4,6 +4,247 @@
 > `docs/PROGRESS.md` (estado actual, se sobrescribe), este archivo es un
 > historial — nunca se borra, solo se agregan entradas nuevas arriba.
 
+## 2026-12-06
+
+### F14 · Interfaz en cuatro idiomas (rama `feat/ui-neumorfismo`)
+- `lib/i18n`: idiomas es/en/fr/pt; cookie `locale` (httpOnly) con respaldo en
+  `Accept-Language`; las URLs no cambian. `getI18n()` en el servidor,
+  `useI18n()` en el cliente (el navegador solo recibe el diccionario activo).
+  Formatos por idioma (`f.money`, `f.date`, `f.relative`…), moneda siempre USD.
+- Textos por sección en `lib/i18n/messages/*` con `defineMessages` (el español
+  define el tipo; los otros idiomas no compilan si falta una clave).
+- Errores de dominio con clave + parámetros (`DomainError.translate`); Zod con
+  claves; los motores de alertas, recomendaciones e importación emiten
+  `code`/`params` y conservan el texto en español (`message`, `error`).
+- Migración `8_i18n`: `users.locale` (se guarda al elegir) y
+  `notifications.messageData` (la bandeja se arma en el idioma de quien lee; las
+  antiguas muestran el texto guardado). Correos de alertas en el idioma de cada
+  miembro; verificación e invitación en el de quien la dispara.
+- Selector con `useId` (había dos `id="locale"` en el shell).
+- Evidencia: `lib/i18n/__tests__/dictionary.test.ts` (paridad de claves y
+  marcadores en los 4 idiomas; español = texto de los motores), E2E
+  `language.spec.ts`; specs existentes sin cambios (español idéntico).
+
+### F13 · Proyección multi-mes y selector de tema (rama `feat/ui-neumorfismo`)
+- Motor puro `lib/core/scenarios/forecast.ts`: ventanas de un mes desde hoy,
+  ocurrencias de reglas activas desde `nextRunDate` (con `nextOccurrenceAfter`),
+  pendientes en el mes 1, promedio variable de movimientos sin `recurringRuleId`
+  (90 días, o desde el primer movimiento; sin extrapolar menos de 30 días),
+  ajustes del escenario (ingreso y % repetidos, gasto extra puntual), saldo
+  mínimo, primer mes negativo e impacto en metas. Horizontes 3/6/9/12.
+- `forecastRepository.base` (solo lectura, acotado a la organización) y
+  `ForecastPanel` en `/escenarios` (en vivo con los ajustes; también sin permiso
+  de escritura o sin presupuesto) y en `/escenarios/[id]` (ajustes guardados).
+- Selector Claro/Oscuro/Sistema (`theme-toggle.tsx`) sin desajuste de hidratación.
+- Evidencia: 10 tests del motor, 2 de BD, E2E `forecast.spec.ts` y `theme.spec.ts`.
+- Prisma `relationJoins`: los `include` ya no disparan la deprecación de `pg`
+  ("client.query() when the client is already executing a query"); el chequeo del
+  log del servidor E2E quedó sin excepciones.
+- Menú lateral con scroll propio (estaba `overflow-visible` dentro de un aside
+  `sticky h-screen`: los últimos enlaces quedaban cortados) y la sección activa se
+  desplaza a la vista; E2E `navigation.spec.ts` a 1366×640. Difuminado en los
+  bordes con contenido (`.nav-fade` + `data-fade-start/end`) en lugar de la barra.
+- Barrido en tamaños Apple (iPhone SE/16/16 Pro Max, iPad mini, iPad Pro 11
+  vertical/horizontal, MacBook Air): los `sr-only` absolutos dentro de tablas con
+  `overflow-x-auto` sin posicionar ensanchaban el documento (se arrastraba 238 px en
+  `/escenarios`); los contenedores de tabla ahora son `relative`.
+- `SetupNeeded`: Ingresos/Gastos dicen qué falta (cuenta o categoría) con enlace.
+
+### Rediseño neumórfico y plan por fases (rama `feat/ui-neumorfismo`)
+- Rediseño "soft UI" de todas las páginas sobre primitivos nuevos (`Card`,
+  `NativeSelect`, `EmptyState`, `TransactionRow`, `IconBubble`, `FormHeading`).
+- F0: auditoría centralizada (`recordAudit`) y formateadores únicos (`lib/format.ts`).
+- F1: editar y borrar gastos, ingresos, transferencias y presupuestos, con
+  verificación de propiedad de cada id recibido (RLS no impide referenciar ids de
+  otra organización en un insert/update), auditoría `before`/`after` en la misma
+  transacción y versionado de asignaciones en `BudgetVersion`.
+- Corregido: `createIncomeAction` no capturaba errores (una excepción rompía la
+  página) y las acciones devolvían mensajes internos de Prisma al usuario.
+- Evidencia: 13 tests de BD nuevos, E2E 14/14 (2 nuevos), bucle completo en verde.
+- F2: saldos por cuenta (migración `2_account_opening_balance`, motor puro
+  `account-balance.ts`), libro mayor `/cuentas/[id]`, archivar/restaurar con saldo
+  0 y movimientos congelados, saldo total en el dashboard.
+- Bugs encontrados por un chequeo nuevo del log del servidor E2E (el bucle ahora
+  falla si aparecen): se pasaban `Decimal` de Prisma a Client Components; los
+  formularios de edición cambiaban sus `defaultValue` al revalidar (aviso de Base
+  UI); el botón de tema rompía la hidratación con el tema oscuro guardado (venía de
+  `main`); `Promise.all` dentro de transacciones (deprecado en pg@9). Además,
+  `formatMoney` mostraba `$-300.00`.
+- Pendiente externo documentado en PROGRESS: Prisma 7.9 resuelve `include` en
+  paralelo dentro de la transacción (misma deprecación de pg).
+- Evidencia: 6 tests de BD y 10 del motor nuevos; E2E 17/17 (3 nuevos).
+- F3: notificaciones. Campana con contador (layout raíz), bandeja `/notificaciones`
+  (leer, leer todas, archivar, archivadas) y matriz de preferencias
+  `/ajustes/notificaciones` (INAPP/EMAIL × tipo de alerta). `syncBudgetAlerts`
+  ahora respeta la preferencia in-app de cada miembro (por defecto activada; los
+  canales externos siguen siendo opt-in, regla única en `defaultEnabled`). Sin
+  `RESEND_API_KEY` el correo se escribe en el log en desarrollo/test.
+- Corregido: `RESEND_FROM_EMAIL` vacío dejaba el remitente vacío (`??` → `||`).
+- Evidencia: 4 tests de BD (aislamiento entre miembros, cron respeta
+  preferencias), 11 unitarios nuevos, E2E `notifications.spec.ts` (2); cron real
+  contra la BD de desarrollo creó 3 notificaciones visibles en la campana.
+- F4: metas financieras. Migración `3_goal_contributions` (historial con RLS por
+  organización; `currentAmount` se mantiene en la misma transacción; no se
+  permite quedar en negativo). Motor puro `lib/core/goals/goal-progress.ts`:
+  % logrado, aporte mensual necesario, ritmo y fecha estimada. El recorrido en
+  navegador encontró que el monto inicial contaba como ritmo y una meta recién
+  creada salía "Atrasada": ahora el aporte inicial se marca `isOpening`, el ritmo
+  se promedia sobre la vida de la meta (1–3 meses) y existe el estado NEW.
+- Evidencia: 12 tests del motor, 5 de BD (incluye aislamiento entre
+  organizaciones), E2E `goals.spec.ts`; suite 20/20.
+- F5: movimientos recurrentes. Migración `4_recurring_occurrences`
+  (`RecurringRule.startDate/createdById`; tabla `recurring_occurrences` con
+  unicidad (regla, fecha) y RLS). Motor `lib/core/recurring/schedule.ts`
+  (ocurrencia n = inicio + n períodos: fin de mes y bisiesto correctos; atrasos
+  limitados a 12). Cron `/api/cron/recurring` en `vercel.json`, idempotente vía
+  `createMany({ skipDuplicates })`; una referencia inválida (cuenta archivada)
+  deja la ocurrencia pendiente en vez de perderla. `isAuthorizedCronRequest`
+  compartido por ambos crons, con comparación de tiempo constante.
+- Evidencia: 7 tests del motor, 6 de BD (idempotencia, corrida concurrente,
+  pendientes, aislamiento), 2 del helper de cron, E2E `recurring.spec.ts`;
+  suite 21/21.
+- F6: importación CSV sin dependencias nuevas ni migración. `lib/core/import/`:
+  parser RFC 4180 con detección de separador, montos en formatos locales,
+  fechas que rechazan días imposibles, vista previa con huella de duplicados
+  (contra la base y dentro del archivo) y reglas por subcadena normalizada (no
+  regex: sin riesgo de ReDoS). `importRepository.commit` rehace la vista previa
+  en el servidor y corre todo-o-nada; una subcategoría se guarda bajo su padre.
+  Límite 500 KB / 2000 filas (el cuerpo de una Server Action es 1 MB).
+- Bug encontrado en el navegador: React 19 reinicia el formulario tras una
+  `action`; la vista previa devolvía las columnas a "Elegir…" en el DOM y el
+  servidor coercía "" a la columna 0. Ahora se envía con `startTransition` y el
+  servidor rechaza columnas vacías o repetidas.
+- Evidencia: 27 tests del núcleo, 5 de BD, E2E `import.spec.ts`; suite 22/22.
+- F7: escenarios sin migración (el modelo `Scenario` ya existía con RLS).
+  `lib/core/scenarios/simulate.ts` es puro y reutiliza `computeCategoryStatus`,
+  `projectClosingSpend` y `evaluateCategoryAlerts`: con ajuste 0 coincide con el
+  motor de presupuesto (test). El gasto extra entra como comprometido (no se
+  extrapola). Corre en el navegador para la vista en vivo y en el servidor al
+  guardar; el JSON guardado se relee con Zod. `scenarioRepository` guarda
+  base/ajustes/resultado, descarta categorías ajenas al presupuesto y audita
+  `SCENARIO_CREATED`/`SCENARIO_DELETED`. Rutas `/escenarios` y `/escenarios/[id]`
+  (al guardarlo frente a los datos de hoy).
+- Evidencia: 4 tests del motor, 3 de BD (incluye aislamiento), E2E
+  `scenarios.spec.ts`; suite 23/23.
+- F8: reportes sin dependencias nuevas. `lib/core/reports/` (agregador puro:
+  totales, por categoría con % de su tipo, meses vacíos incluidos; CSV RFC 4180
+  con neutralización de fórmulas). `reportRepository.build` filtra por cuenta y
+  categoría (incluye subcategorías) bajo RLS; tope 20 000 movimientos. Filtros
+  compartidos página/exportación (`parseReportFilters`: corrige y avisa fechas
+  inválidas, rango invertido o > 5 años). Route handler `/reportes/export`
+  autenticado (BOM UTF-8, `no-store`). Impresión: `print:hidden` en el shell y
+  CSS `@media print` sin sombras.
+- Bug encontrado en el navegador: el rango terminaba a las 00:00 del último día
+  y dejaba fuera movimientos guardados con hora ese día (los del seed). Ahora
+  es `< hasta + 1 día`, con test de regresión.
+- Evidencia: 7 tests del núcleo, 3 de filtros, 3 de BD (con aislamiento), E2E
+  `reports.spec.ts` (descarga y valida el CSV; emula `print`); suite 24/24.
+- F9: modo empresa. Migración `5_invitations` (modelo `Invitation`, con RLS).
+  `lib/core/permissions.ts`: matriz pura rol × permiso (7 permisos), roles
+  asignables y quién gestiona a quién. `authorize(permiso)` es la primera línea
+  de **todas** las Server Actions (reemplaza a `getCurrentUserContext` en
+  `lib/data/*/actions.ts`); un test estático compara cada acción exportada con
+  el permiso esperado y falla ante una acción nueva sin registrar.
+  Organización activa en cookie httpOnly, siempre validada contra `Membership`.
+  Invitaciones: token `<orgId>.<secreto>` (se guarda solo el SHA-256; el orgId
+  permite buscarla bajo RLS), una vez, 7 días, mismo email que la sesión.
+  Login con `next` seguro (`safeNextPath`) para volver a la invitación.
+  `sendEmail` genérico (verificación e invitaciones) y corrección del `??` en
+  `RESEND_FROM_EMAIL` del correo de verificación. UI: selector de organización,
+  `/organizacion`, `/invitacion/[token]`, `ReadOnlyNotice` y
+  `EditableItem readOnly` en todas las páginas con formularios.
+- Evidencia: 44 tests de la matriz, 2 de redirección, 3 de correo, 14 del test
+  estático de acciones, 6 de BD (incluye aislamiento por RLS de invitaciones),
+  E2E `organizations.spec.ts` (un Empleado rebajado a Visor con el formulario
+  abierto recibe el rechazo del servidor); suite 25/25.
+- F10: auditoría general. `categoryRepository.create/deactivate` auditan
+  (`CATEGORY_CREATED`, `CATEGORY_DEACTIVATED`), validan pertenencia del padre y
+  de la categoría a la organización y usan errores de dominio (las acciones
+  pasan por `actionError`: ya no se filtran mensajes internos). Se quitó
+  `categoryRepository.rename`, sin uso. Test estático
+  `audit-coverage.test.ts`: todo método de repositorio que escribe debe llamar
+  a `recordAudit` o figurar en una lista de exenciones con su razón
+  (notificaciones personales, alertas del cron, contabilidad del cron de
+  recurrentes); también exige texto legible para cada tipo de entidad.
+  Migración `6_audit_log_index` (`audit_logs(organizationId, createdAt)`).
+  `auditRepository.list/filterOptions` y `lib/core/audit/diff.ts` (diferencia
+  campo a campo). Página `/auditoria` (permiso `audit:read`; enlace en la
+  navegación solo para quien lo tiene) con filtros por entidad, persona y
+  fechas, paginación y tabla antes/después; los ids de cuentas y categorías
+  se muestran con su nombre (búsqueda acotada a la organización).
+- Evidencia: 3 tests del diff, 4 de cobertura estática, 4 de BD de la
+  auditoría (orden, filtros, paginación, nombres, aislamiento entre
+  organizaciones), 2
+  de BD de categorías; E2E `audit.spec.ts` (editar un gasto y ver el cambio de
+  monto) y `organizations.spec.ts` ampliada (un Visor no ve la auditoría).
+- F11: seguridad. **Hallazgo corregido:** el limitador de Better Auth solo corre
+  en su router HTTP, y `signIn`/`signUp` son Server Actions que llaman a
+  `auth.api.*`: el login no tenía límite. Ahora los límites son hooks de Better
+  Auth (`lib/data/auth/auth-rate-limit.ts`), que corren igual para
+  `/api/auth/*` y para `auth.api.*`. Solo cuentan los intentos **fallidos**
+  por cuenta (10 en 10 min), y un login correcto reinicia el contador. Con
+  IP de confianza, el límite estricto es por cuenta+IP, con 50 por cuenta y
+  60 intentos/10 min y 10 registros/h por IP. La IP solo se usa si la fija un
+  proxy de confianza (Vercel o `TRUSTED_PROXY_IP_HEADER`); si no, no se limita
+  por una IP falsificable. Migración `7_rate_limits`: `rate_limits` (almacén
+  del limitador genérico de Better Auth, que poda por su ventana) y
+  `auth_attempt_limits` (límites propios, atómicos con `FOR UPDATE`); ambas
+  sin RLS, exentas en `evals/rls-allowlist.ts` (H32). Regla pura
+  `lib/core/rate-limit.ts`. CSP con nonce por pedido en `proxy.ts`
+  (`lib/core/security/csp.ts`): scripts solo propios o con nonce y
+  `strict-dynamic`, sin `unsafe-inline`; estilos con `unsafe-inline`, porque
+  Recharts y next-themes inyectan `<style>` sin nonce (verificado en el
+  navegador); `frame-ancestors 'none'`, `object-src 'none'`, y
+  `upgrade-insecure-requests` solo por HTTPS. `Permissions-Policy` y
+  `Cross-Origin-Opener-Policy` en `next.config.ts`. Enlace de invitación:
+  `BETTER_AUTH_URL` y luego `VERCEL_URL`; en producción nunca el header `Host`.
+  Importación: la descripción se recorta a 200 caracteres en la vista previa,
+  así reimportar una línea larga ya no la duplica (hallado por la revisión).
+- Evidencia: revisión de seguridad de la rama sin hallazgos de confianza ≥ 8;
+  revisión de código (5 hallazgos importantes y 2 menores, todos
+  corregidos); gitleaks (G5) limpio en árbol e historial; 5 tests de la regla, 4 de la CSP,
+  5 de BD del limitador (10 pedidos simultáneos → pasan exactamente 3;
+  consultar sin consumir; reiniciar; IP sin proxy ignorada), 1 de importación;
+  E2E `security.spec.ts` (cabeceras, cero violaciones de CSP en 9 páginas,
+  bloqueo tras 10 intentos fallidos).
+- F12: cierre. `docs/ARCHITECTURE.md` §N pasa a ser la fuente del roadmap con
+  la tabla real de 24 fases (antes remitía a PROGRESS, que remitía a §N);
+  §G/§J describen los crons diarios reales, §I queda como Fase 23, y §L/§M
+  reflejan permisos, auditoría, CSP y límites de intentos. Se corrigió "cada 6
+  horas" en el changelog de usuario. Pedido consolidado para `FUTURE_MAP.md`
+  (de A8) en HANDOFF H33. Regresión completa en verde.
+
+## 2026-12-04
+
+### Fase A — bucle de verificación local
+- Postgres efímero en Docker para tests, `npm run verify` (lint → tipos → BD →
+  tests → build) y guardrail que impide correr tests de BD fuera de localhost.
+- El bucle encontró un test dependiente de la fecha en `alerts-repository.test.ts`
+  (corregido).
+
+### Salida de Supabase: Postgres propio + Better Auth
+- BD: Postgres 17 en Docker (dev 54320, tests 54329) con
+  `scripts/db/bootstrap.ts` (migraciones + RLS + `app_user`).
+- Auth: Better Auth (migración `1_better_auth`), confirmación de email por
+  Resend, organización personal vía hook. Eliminado todo `@supabase/*`.
+- Deuda saldada: `postinstall` en clon limpio, SQL de migraciones sin ruido de
+  dotenv, RLS idempotente, permisos por defecto para `app_user`, seed con
+  usuario demo usable y restringido a localhost.
+- Verificado: `verify` verde (83/83) + flujo de auth por HTTP (13/13) y en
+  navegador (Playwright) por los formularios reales.
+
+### Fase B (aporte de esta sesión) y correcciones de dominio
+- La Fase B (E2E + future map) es del agente A8 (HANDOFF H10). Esta sesión
+  agregó `npm run db:seed:alertas` e hizo QA en navegador de alertas y
+  redistribución (pendiente desde agosto).
+- La QA destapó que el monto de redistribución sugerido no sacaba a la
+  categoría de riesgo (ignoraba que mover dinero sube lo asignado) y podía
+  vaciar a la donante. Corregido con TDD (tests en rojo contra el código viejo).
+- Porcentajes mostrados truncados (`displayPercent`): 84.99% ya no aparece como
+  "85%". Key estable en el botón de redistribución. Nombres de proyecto propios
+  en los docker-compose (evita borrar la base de dev con `--remove-orphans`).
+- `verify` verde: 90/90.
+
 ## 2026-08-24
 
 ### Sesión de QA en navegador — bloqueada de nuevo por la extensión de Chrome
@@ -71,7 +312,8 @@ todavía — ver `docs/ARCHITECTURE.md` §I/§M):
   `syncBudgetAlerts`. Protegido por `CRON_SECRET` — sin la variable
   configurada, rechaza todo con 401 (fail closed). Probado a mano contra el
   dev server: 401 sin header, 200 con el header correcto.
-- **`vercel.json`** (nuevo): cron cada 6 horas (`0 */6 * * *`) apuntando a
+- **`vercel.json`** (nuevo): cron cada 6 horas (`0 */6 * * *`; luego pasó a
+  diario, `0 12 * * *`, porque el plan Hobby de Vercel no admite más) apuntando a
   `/api/cron/alerts` — ajustar si el proyecto termina en el plan Hobby de
   Vercel (limita cron jobs a una vez al día).
 - **`proxy.ts`**: se excluyó `/api` del matcher — sin esto, el middleware

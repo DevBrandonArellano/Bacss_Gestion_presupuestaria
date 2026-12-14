@@ -12,7 +12,7 @@ const runDbTests = process.env.RUN_DB_TESTS === "true";
 
 describe.runIf(runDbTests)("reallocationRepository.apply", () => {
   async function seedBudgetWithTwoAllocations() {
-    const user = await prisma.user.create({ data: { email: `realloc-${Date.now()}@test.local` } });
+    const user = await prisma.user.create({ data: { email: `realloc-${Date.now()}@test.local`, name: "Test" } });
     const org = await prisma.organization.create({
       data: { name: "Org Reallocation", memberships: { create: { userId: user.id, role: "OWNER" } } },
     });

@@ -13,7 +13,12 @@ arquitectura pensada desde el día uno para evolucionar a un SaaS multiempresa
 (multi-tenant, roles, aprobaciones, forecast departamental).
 
 Decisiones tomadas:
-- **Auth + DB**: Supabase (Postgres + Supabase Auth) como proveedor único.
+- **Auth + DB** (2026-12-04, reemplaza a Supabase): PostgreSQL propio
+  (Docker en local) + **Better Auth** sobre esa misma base. Sin proveedor
+  externo de identidad ni de datos: usuarios, sesiones y credenciales viven en
+  nuestras tablas. Motivo: la plataforma se despliega en infraestructura propia
+  (Nginx, API Gateway, Redis, Terraform — ver `docs/adr/`) y no se acepta deuda
+  técnica ni dependencia de un tercero para la identidad.
 - **Modelo de transacciones**: `Income` y `Expense` como entidades separadas (no una
   tabla `Transaction` unificada). `Transfer` se modela aparte porque no es ni
   ingreso ni gasto.
@@ -45,10 +50,10 @@ Next.js App (Vercel)
 ├─ Backend: Server Actions (mutaciones) + Route Handlers (webhooks, cron, exports)
 ├─ Capa de dominio (lib/core/*): pure TypeScript, sin Next ni Prisma
 │    BudgetEngine · BudgetAlertEngine · RecommendationEngine · NotificationService
-├─ Capa de datos (lib/data/*): Prisma + Supabase Auth + repositorios
+├─ Capa de datos (lib/data/*): Prisma + Better Auth + repositorios
 └─ Vercel Cron → evalúa alertas/proyecciones periódicamente (Fase 9, pendiente)
         ↓
-Supabase Postgres (RLS activo, aislamiento por organización)
+PostgreSQL 17 (RLS activo, aislamiento por organización)
 ```
 
 - **Frontend**: Next.js (App Router) + React + TypeScript + Tailwind + shadcn/ui +
@@ -56,10 +61,14 @@ Supabase Postgres (RLS activo, aislamiento por organización)
 - **Backend**: dentro del mismo proyecto Next.js. La capa de dominio (`lib/core/*`)
   es TypeScript puro sin dependencias de Next, así que si más adelante se necesita
   un servicio separado, se extrae sin reescribir lógica.
-- **Base de datos**: Supabase Postgres. Row Level Security (RLS) como segunda capa
+- **Base de datos**: PostgreSQL propio. Row Level Security (RLS) como segunda capa
   de aislamiento, además del filtro `organizationId` en cada query de la app.
-- **Autenticación**: Supabase Auth (email/password). La sesión se valida en
-  `proxy.ts` (antes `middleware.ts`, renombrado en Next.js 16).
+- **Autenticación**: Better Auth (`lib/data/auth/auth.ts`), email/password con
+  confirmación de email obligatoria (enlace por Resend). La sesión se valida en
+  `proxy.ts` (runtime Node en Next.js 16) y en `getCurrentUserContext`; la
+  cookie de sesión va firmada con `BETTER_AUTH_SECRET` y tiene un *cookie
+  cache* de 5 minutos para no consultar la base en cada request (una sesión
+  revocada puede seguir válida hasta 5 minutos).
 - **Cron / jobs programados**: Vercel Cron Jobs invocando Route Handlers protegidos
   por un secret (`CRON_SECRET`). Pendiente de implementar (Fase 9).
 - **Servicios externos**: Resend (email), WhatsApp Business Platform / Meta Cloud
@@ -74,9 +83,9 @@ Supabase Postgres (RLS activo, aislamiento por organización)
 | UI | Tailwind CSS + shadcn/ui (Base UI) | Componentes accesibles, look profesional tipo SaaS. |
 | Tema | next-themes | Toggle claro/oscuro + detección de `prefers-color-scheme`; los estilos `.dark` ya existían en `globals.css`. |
 | Gráficos | Recharts | Suficiente para los gráficos del dashboard/reportes. |
-| Base de datos | Supabase Postgres | Auth + Postgres + Storage + RLS en un solo proveedor. |
+| Base de datos | PostgreSQL 17 (propio) | RLS nativo, sin dependencia de proveedor; mismo motor en local (Docker), tests (efímero) y producción. |
 | ORM | Prisma 7 (`@prisma/adapter-pg`) | `Decimal` nativo para montos, migraciones declarativas, buen soporte de jerarquías y multi-tenancy. |
-| Auth | Supabase Auth | Se combina con `Membership`/roles propios para el modo empresa. |
+| Auth | Better Auth (Prisma adapter) | Open source, guarda todo en nuestro Postgres; se combina con `Membership`/roles propios para el modo empresa. |
 | Validación | Zod | En el borde de cada Server Action. |
 | Email | Resend | Buena DX, templates React Email. |
 | WhatsApp | Meta WhatsApp Business Cloud API (oficial) | Única opción que no arriesga bloqueo de cuenta. |
@@ -158,7 +167,8 @@ reabre tras haber estado `RESOLVED`; si una alerta activa deja de dispararse,
 la marca `RESOLVED` automáticamente. `app/api/cron/alerts/route.ts` (protegido
 por `CRON_SECRET`, ver §J) itera todas las organizaciones — cada una en su
 propia transacción vía `withOrgContext`, igual que cualquier repositorio — y
-`vercel.json` lo invoca cada 6 horas.
+`vercel.json` lo invoca una vez al día (12:00 UTC: el plan Hobby de Vercel
+no admite crons más frecuentes).
 **Pendiente**: providers reales de Email/WhatsApp (`NotificationService` ya
 está desacoplado — ver §I — pero no hay un `NotificationProvider` conectado a
 Resend todavía) y probar el flujo en un navegador real.
@@ -170,6 +180,19 @@ histórico, oportunidades de redistribución (empareja categorías en riesgo con
 categorías donantes y sugiere un monto acotado). Cada recomendación explica
 `whatDetected` / `why` / `suggestion`. Guardrail: nunca sugiere mover dinero
 automáticamente ni recomienda productos financieros — solo "podrías revisar...".
+
+**Monto de la redistribución** (corregido el 2026-12-04): el mínimo X que deja
+a la categoría en riesgo por debajo del umbral, `gastado / (asignado + X) <
+risk%` — no `gastado − risk% × asignado`, que ignora que mover dinero también
+sube lo asignado y dejaba la categoría todavía en RISK. Tope: lo que la
+donante puede ceder sin entrar ella misma en riesgo, `gastado / (asignado − X)
+< risk%`; se elige la donante NORMAL con más capacidad. Si el tope no alcanza,
+la sugerencia es parcial (mejora, pero no resuelve del todo).
+
+**Porcentajes en pantalla**: siempre con `displayPercent` (`lib/core/percent.ts`),
+que trunca — 84.99% se muestra "84%" — para que el número visible no cruce un
+umbral que el estado no cruzó. Los estados (`resolveBudgetStatus`) usan el valor
+exacto. No usar `Math.round` para mostrar porcentajes.
 
 **Conectado a UI, con acción real**: `computeBudgetRecommendations()`
 (`insights-repository.ts`) lo invoca igual que el motor de alertas.
@@ -188,7 +211,7 @@ gastado en el período del presupuesto vigente, vía `tx.expense.aggregate`),
 no solo lo asignado — así que un gasto registrado entre que se generó la
 sugerencia y se confirma la redistribución sí se re-verifica.
 
-## I. WhatsApp (pendiente, Fase 13)
+## I. WhatsApp (pendiente, Fase 23)
 
 `NotificationService` (`lib/core/notifications/*`) ya está desacoplado por diseño
 (Open/Closed): agregar un `WhatsAppNotificationProvider` no requiere tocar el
@@ -197,8 +220,9 @@ templates pre-aprobados, opt-in explícito) queda para después del MVP.
 
 ## J. Vercel
 
-Cron Jobs (`vercel.json` → `crons`, cada 6h) invocando `app/api/cron/alerts/route.ts`,
-protegido con `CRON_SECRET` (Vercel lo manda como header `Authorization: Bearer`
+Cron Jobs diarios (`vercel.json` → `crons`): `app/api/cron/alerts/route.ts`
+(12:00 UTC) y `app/api/cron/recurring/route.ts` (11:00 UTC), protegidos con
+`CRON_SECRET` (Vercel lo manda como header `Authorization: Bearer`
 en cada invocación — sin la variable configurada, la ruta rechaza todo con 401
 en vez de quedar abierta). Runtime Node (no Edge) porque Prisma lo requiere.
 `proxy.ts` excluye `/api/*` de su matcher a propósito: las rutas de API se
@@ -206,10 +230,22 @@ autentican solas (nunca con la cookie de sesión de usuario).
 
 ## K. Base de datos
 
-Supabase Postgres. RLS activo (`prisma/rls-policies.sql`), usando una variable de
-sesión (`app.current_organization_id`) fijada por transacción
-(`lib/data/with-org-context.ts`) — funciona con conexiones de Prisma, a
-diferencia de depender solo de `auth.uid()`.
+PostgreSQL 17. RLS activo (`prisma/rls-policies.sql`, idempotente), usando una
+variable de sesión (`app.current_organization_id`) fijada por transacción
+(`lib/data/with-org-context.ts`) — funciona con cualquier conexión de Prisma,
+sin depender de un proveedor de identidad.
+
+**Entornos**: desarrollo en `docker-compose.yml` (puerto 54320, persistente);
+tests en `docker-compose.test.yml` (puerto 54329, en memoria, se recrea en cada
+`npm run verify`). `scripts/db/bootstrap.ts` aplica migraciones
+(`prisma migrate deploy`) + RLS + rol `app_user` en ambos, y se niega a correr
+contra una base que no sea `localhost`.
+
+**Tablas de auth** (`sessions`, `auth_accounts`, `verifications`): sin RLS, igual
+que `users`/`memberships` — Better Auth las consulta antes de conocer la
+organización. `AuthAccount` (credenciales) es distinto de `Account` (cuentas
+financieras). La organización personal se crea en el hook `user.create.after`
+de Better Auth.
 
 **Roles**: `DATABASE_URL` (runtime de la app) usa `app_user`, un rol de Postgres
 sin `BYPASSRLS` y que no es dueño de las tablas (los superusuarios y dueños
@@ -248,9 +284,18 @@ sin filtro (RLS puro) y escritura cruzada rechazada.
 ## L. Seguridad
 
 Aislamiento por `organizationId` en cada query (nunca confiar en uno que venga del
-cliente) + RLS como segunda barrera. Autorización por rol en modo empresa
-(pendiente, Fase 20). Validación con Zod en cada Server Action. Prisma parametriza
-queries (sin SQL crudo). Secrets solo en variables de entorno.
+cliente) + RLS como segunda barrera; cada id que llega del cliente se verifica
+contra la organización (`lib/data/ownership.ts`). Autorización por rol: matriz
+pura `lib/core/permissions.ts` y `authorize(permiso)` como primera línea de toda
+Server Action (un test estático lo exige). Validación con Zod en cada Server
+Action. Prisma parametriza queries; el único SQL crudo usa plantillas
+etiquetadas (`set_config` del contexto RLS y el limitador de intentos). Toda
+mutación de datos de la organización queda en `AuditLog` en la misma
+transacción (test estático de cobertura; página `/auditoria`). Cabeceras: CSP
+con nonce por pedido (`proxy.ts`), HSTS, `frame-ancestors 'none'`,
+`Permissions-Policy`. Límites de intentos de login/registro como hooks de Better
+Auth (también para `auth.api.*`), con IP solo de un proxy de confianza. Secrets
+solo en variables de entorno; gitleaks en `evals` (G5).
 
 ## M. MVP
 
@@ -260,34 +305,67 @@ Transferencias, Dashboard con cálculos reales, gráficos, alertas (calculadas e
 cada carga, ver §G), recomendaciones con redistribución asistida y auditada
 (ver §H).
 
-**Pendiente**: `NotificationProvider` real para Email (Resend) y WhatsApp — hoy
-las alertas solo notifican in-app (ver §G) —, objetivos financieros, escenarios,
-reportes exportables, importación bancaria, modo empresa completo, auditoría
-general (hoy solo `BudgetReallocation` queda auditado), billing/SaaS.
+**Agregado después del MVP** (fases 10–22, ver §N): edición y borrado de
+movimientos y presupuestos, saldos y libro mayor por cuenta, bandeja y
+preferencias de notificaciones (in-app y email vía Resend), metas, movimientos
+recurrentes, importación de extractos CSV con reglas, escenarios, reportes con
+CSV e impresión, modo empresa (organizaciones, invitaciones, roles), auditoría
+general y endurecimiento de seguridad.
+
+**Pendiente**: WhatsApp (Fase 23) y billing/SaaS (Fase 24); ambos requieren
+servicios externos y quedaron fuera de alcance a propósito.
 
 ## N. Roadmap por fases
 
-Ver el detalle completo (objetivos, entregables, tests, criterio de salida de las
-24 fases) en `docs/PROGRESS.md`, que además indica qué fase está completa, en
-curso o pendiente.
+Fuente de verdad del roadmap. El estado detallado y la evidencia de cada fase
+están en `docs/PROGRESS.md`; el registro de cambios, en `docs/CHANGELOG.md`.
+
+| Fase | Alcance | Estado |
+|---|---|---|
+| 1 | Setup (Next.js, TS, Tailwind, Prisma, Vitest) | ✅ |
+| 2 | Base de datos y RLS | ✅ |
+| 3 | Autenticación (hoy Better Auth sobre Postgres propio) | ✅ |
+| 4 | Categorías y subcategorías | ✅ |
+| 5 | Presupuestos con validación de asignación | ✅ |
+| 6 | Cuentas, gastos, ingresos y transferencias | ✅ |
+| 7 | Dashboard y gráficos | ✅ |
+| 8 | Motor de presupuestos | ✅ |
+| 9 | Motor de alertas, cron y persistencia | ✅ |
+| 10 | Base común: `recordAudit`, formateadores (F0) | ✅ |
+| 11 | Editar y borrar movimientos y presupuestos (F1) | ✅ |
+| 12 | Saldos, libro mayor y archivado de cuentas (F2) | ✅ |
+| 13 | Notificaciones: bandeja y preferencias (F3) | ✅ |
+| 14 | Metas financieras (F4) | ✅ |
+| 15 | Movimientos recurrentes (F5) | ✅ |
+| 16 | Importación CSV y reglas de categoría (F6) | ✅ |
+| 17 | Escenarios "qué pasa si" (F7) | ✅ |
+| 18 | Reportes, CSV e impresión (F8) | ✅ |
+| 19 | Modo empresa: organizaciones, invitaciones, roles (F9) | ✅ |
+| 20 | Auditoría general (F10) | ✅ |
+| 21 | Seguridad: CSP, límites de intentos, revisiones (F11) | ✅ |
+| 22 | Cierre y documentación (F12) | ✅ |
+| 23 | WhatsApp (proveedor externo, §I) | ⬜ Fuera de alcance |
+| 24 | Billing / SaaS (proveedor externo) | ⬜ Fuera de alcance |
+
+F0–F12 son los nombres del plan de producto de la rama `feat/ui-neumorfismo`
+(2026-12-06).
 
 ## O. Riesgos
 
 - Proyección lineal simple puede generar desconfianza → documentar la metodología
   en la UI, dejar `ProjectionEngine` abierto a metodologías más avanzadas.
-- Acoplamiento a Supabase (Auth+DB+Storage) → mitigado manteniendo `lib/core`
-  independiente; solo `lib/data` toca Supabase.
+- Operar Postgres y auth propios (backups, parches, rotación de secretos) es
+  responsabilidad nuestra → se gestiona como código (Terraform, ver `docs/adr/`).
 - `Income`/`Expense` separados complica "todos los movimientos de una cuenta" →
   mitigado con una vista `AccountLedgerView` (UNION), pendiente de crear.
 - RLS mal configurado es el riesgo de seguridad más alto en multi-tenant →
   mitigado con tests de aislamiento automatizados
-  (`lib/data/__tests__/rls-isolation.test.ts`, `RUN_DB_TESTS=true npm run
-  test`) — pero **solo corren a mano**, no en CI (`.github/workflows/ci.yml`
-  no tiene una DB real disponible). Correrlos manualmente después de tocar
-  `prisma/schema.prisma` o `prisma/rls-policies.sql`.
+  (`lib/data/__tests__/rls-isolation.test.ts`) que corren en cada
+  `npm run verify` contra un Postgres efímero. Pendiente: correrlos también en
+  el pipeline de GitLab CI (servicio Postgres).
 
 ## P. Decisiones pendientes
 
-- Backups: por decidir entre plan Pro de Supabase (backups diarios + PITR) o
-  `pg_dump` programado — ver `docs/PROGRESS.md`.
-- Nombre definitivo del proyecto/dominio para Vercel.
+- Backups de Postgres en producción (PITR con WAL archiving vs. `pg_dump`
+  programado) — depende del destino de despliegue (`docs/adr/`).
+- Nombre definitivo del proyecto/dominio.

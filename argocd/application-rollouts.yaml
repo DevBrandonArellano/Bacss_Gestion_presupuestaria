@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gestion-presupuestaria
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/DevBrandonArellano/Bacss_Gestion_presupuestaria.git
+    targetRevision: feat/postgres-propio-better-auth
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gestion-presupuestaria
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

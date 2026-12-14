@@ -104,7 +104,9 @@ describe("detectReallocationOpportunities", () => {
     expect(recs[0].relatedCategoryIds).toEqual(["alimentacion", "entretenimiento"]);
     expect(recs[0].suggestion).toContain("Entretenimiento");
     expect(recs[0].suggestion).toContain("Alimentación");
-    expect(recs[0].suggestion).toContain("$25.00");
+    // 450 / (500 + X) < 85% ⇒ X > 29.41… ⇒ $29.42 (no "450 − 85% × 500 = $25",
+    // que ignora que mover dinero también sube lo asignado).
+    expect(recs[0].suggestion).toContain("$29.42");
     expect(recs[0].why).toContain("$500.00");
   });
 
@@ -139,7 +141,7 @@ describe("detectReallocationOpportunities", () => {
     expect(rec.reallocation).toEqual({
       fromAllocationId: "alloc-entretenimiento",
       toAllocationId: "alloc-alimentacion",
-      amountCents: toCents(25),
+      amountCents: toCents(29.42),
     });
   });
 
@@ -155,5 +157,47 @@ describe("detectReallocationOpportunities", () => {
     const [rec] = detectReallocationOpportunities([risky, donor]);
 
     expect(rec.reallocation).toBeUndefined();
+  });
+  it("el monto sugerido saca a la categoría de RISK en un solo paso", () => {
+    const risky = withStatus({ categoryId: "alimentacion", allocationId: "alloc-a", budgeted: toCents(100), spent: toCents(90) });
+    const donor = withStatus({ categoryId: "transporte", allocationId: "alloc-t", budgeted: toCents(200), spent: toCents(20) });
+
+    const [rec] = detectReallocationOpportunities([risky, donor]);
+    const amount = rec.reallocation!.amountCents;
+
+    // 90 / (100 + X) < 85% ⇒ X > 5.88… ⇒ $5.89 (con $5.00 quedaba en 85.7%, aún RISK).
+    expect(rec.suggestion).toContain("$5.89");
+    const after = computeCategoryStatus({ budgeted: toCents(100) + amount, spent: toCents(90) });
+    expect(after.status).not.toBe("RISK");
+    expect(after.status).not.toBe("EXCEEDED");
+    // Y es el mínimo: un centavo menos la dejaría en RISK.
+    const oneLess = computeCategoryStatus({ budgeted: toCents(100) + amount - 1, spent: toCents(90) });
+    expect(oneLess.status).toBe("RISK");
+  });
+
+  it("no sugiere quitarle a la donante tanto que ella misma entre en RISK", () => {
+    // La categoría en riesgo necesitaría $58.83; la donante (60/100) solo puede
+    // ceder hasta quedar por debajo del 85%: 60 / (100 − X) < 85% ⇒ X ≤ $29.41.
+    const risky = withStatus({ categoryId: "alimentacion", allocationId: "alloc-a", budgeted: toCents(1000), spent: toCents(900) });
+    const donor = withStatus({ categoryId: "transporte", allocationId: "alloc-t", budgeted: toCents(100), spent: toCents(60) });
+
+    const [rec] = detectReallocationOpportunities([risky, donor]);
+    const amount = rec.reallocation!.amountCents;
+
+    expect(rec.suggestion).toContain("$29.41");
+    const donorAfter = computeCategoryStatus({ budgeted: toCents(100) - amount, spent: toCents(60) });
+    expect(donorAfter.status).not.toBe("RISK");
+    expect(donorAfter.status).not.toBe("EXCEEDED");
+  });
+
+  it("respeta umbrales personalizados en ambos lados", () => {
+    const risky = withStatus({ categoryId: "a", budgeted: toCents(100), spent: toCents(90) });
+    const donor = withStatus({ categoryId: "b", budgeted: toCents(200), spent: toCents(20) });
+
+    // Con risk: 80 ⇒ 90 / (100 + X) < 80% ⇒ X > 12.5 ⇒ $12.51.
+    const [rec] = detectReallocationOpportunities([risky, donor], { risk: 80 });
+
+    expect(rec.reallocation).toBeUndefined();
+    expect(rec.suggestion).toContain("$12.51");
   });
 });

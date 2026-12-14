@@ -1,24 +1,25 @@
 import Link from "next/link";
+import { AuthLayout } from "@/components/auth/auth-layout";
 import { CredentialsForm } from "@/components/auth/credentials-form";
 import { signIn } from "@/lib/data/auth/actions";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  const { d } = await getI18n();
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 p-8">
-      <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-xl font-semibold">Iniciar sesión</h1>
-        <p className="text-sm text-muted-foreground">Gestión Presupuestaria</p>
-      </div>
-      {typeof error === "string" ? <p className="text-sm text-destructive">{error}</p> : null}
-      <CredentialsForm action={signIn} submitLabel="Entrar" pendingLabel="Entrando..." />
-      <p className="text-sm text-muted-foreground">
-        ¿No tienes cuenta?{" "}
-        <Link href="/registro" className="font-medium text-primary underline-offset-4 hover:underline">
-          Regístrate
+    <AuthLayout title={d.auth.login.title}>
+      {typeof error === "string" ? (
+        <p className="rounded-2xl p-3 text-center text-sm text-destructive neu-inset-sm">{d.auth.errors.linkError}</p>
+      ) : null}
+      <CredentialsForm action={signIn} submitLabel={d.auth.login.submit} pendingLabel={d.auth.login.pending} next={typeof next === "string" ? next : undefined} />
+      <p className="text-center text-sm text-muted-foreground">
+        {d.auth.login.noAccount}{" "}
+        <Link href="/registro" className="font-bold text-primary underline-offset-4 hover:underline">
+          {d.auth.login.signUpLink}
         </Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

@@ -9,14 +9,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Placeholders, no secrets reales: prisma.config.ts exige que DIRECT_URL
-      # exista incluso solo para `prisma generate` (postinstall) — no hace
-      # falta que conecte de verdad, CI no corre RUN_DB_TESTS. DATABASE_URL no
-      # la usa el CLI, pero next build sí la referencia (lib/data/prisma.ts).
-      DIRECT_URL: "postgresql://user:pass@localhost:5432/postgres"
-      DATABASE_URL: "postgresql://user:pass@localhost:6543/postgres?pgbouncer=true"
-      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder"
+      # Placeholders, no secretos: `next build` importa lib/data/prisma.ts y
+      # lib/data/auth/auth.ts. Los tests de BD no corren aquí (usan Docker
+      # local con `npm run verify`; en GitLab CI, un servicio Postgres).
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/postgres"
+      BETTER_AUTH_SECRET: "ci-placeholder-secret-not-used-at-runtime"
+      BETTER_AUTH_URL: "http://localhost:3000"
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +26,8 @@ jobs:
       - run: npm ci
 
       - run: npm run lint
+
+      - run: npm run typecheck
 
       - run: npm run test
 
